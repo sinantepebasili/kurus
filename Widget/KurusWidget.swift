@@ -96,7 +96,7 @@ struct QuickAddWidgetView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L("BU AY", "THIS MONTH"))
+                    Text(String(localized: "THIS MONTH"))
                         .font(.system(size: 11, weight: .semibold))
                         .tracking(0.6)
                         .foregroundStyle(Theme.textSecondary)
@@ -107,7 +107,7 @@ struct QuickAddWidgetView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "plus")
                             .font(.system(size: 12, weight: .bold))
-                        Text(L("Yaz", "Log"))
+                        Text(String(localized: "Log"))
                             .font(.system(size: 13, weight: .semibold))
                     }
                     .foregroundStyle(Theme.background)
@@ -151,10 +151,7 @@ struct QuickAddWidgetView: View {
             HStack(spacing: 6) {
                 Image(systemName: "lock.fill")
                     .font(.system(size: 10, weight: .bold))
-                Text(L(
-                    "Tek dokunuşla ekleme · \(AppLanguage.brandName) Pro",
-                    "One-tap logging · \(AppLanguage.brandName) Pro"
-                ))
+                Text(String(localized: "One-tap logging · \(AppLanguage.brandName) Pro"))
                 .font(.system(size: 12, weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -217,7 +214,7 @@ struct WeeklyPulseWidgetView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(L("7 GÜN", "7 DAYS"))
+                Text(String(localized: "7 DAYS"))
                     .font(.system(size: 11, weight: .semibold))
                     .tracking(0.6)
                     .foregroundStyle(Theme.textSecondary)
@@ -248,7 +245,7 @@ struct WeeklyPulseWidgetView: View {
 
             Spacer(minLength: 6)
 
-            Text(L("Bugün", "Today"))
+            Text(String(localized: "Today"))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Theme.textSecondary)
             AmountText(amount: entry.todayTotal, size: 20, weight: .bold)
@@ -285,10 +282,7 @@ struct BudgetRingWidgetView: View {
         }
         .gaugeStyle(.accessoryCircularCapacity)
         .widgetAccentable()
-        .accessibilityLabel(L(
-            "Bütçenin yüzde \(Int((entry.budgetProgress * 100).rounded())) kısmı kullanıldı",
-            "\(Int((entry.budgetProgress * 100).rounded()))% of budget used"
-        ))
+        .accessibilityLabel(String(localized: "\(Int((entry.budgetProgress * 100).rounded()))% of budget used"))
     }
 }
 
@@ -327,7 +321,7 @@ struct MonthlyLineWidgetView: View {
                 .minimumScaleFactor(0.75)
 
             HStack(spacing: 6) {
-                Text(L("Birikim %\(Int((entry.savingsShare * 100).rounded()))", "Saved \(Int((entry.savingsShare * 100).rounded()))%"))
+                Text(String(localized: "Saved \(Percent.string(entry.savingsShare))"))
                     .font(.system(size: 11, weight: .medium))
                     .monospacedDigit()
                     .fixedSize()

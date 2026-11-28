@@ -4,12 +4,14 @@ Sunucusuz, hesapsız, saf SwiftUI harcama takip uygulaması. iOS 17.0+ · iPhone
 
 ## Dil, marka ve para birimi
 
-- **Marka:** Cihaz dili Türkçe ise uygulamanın adı **Kuruş**, diğer tüm dillerde **Cent**. Bu ad sol üst başlıkta, otomasyon rehberinde, PDF/CSV'de ve widget'larda kullanılıyor (`AppLanguage.brandName`). Ana ekrandaki ad `InfoPlist.xcstrings` ile yerelleştirildi: `en` → Cent, `tr` → Kuruş.
-- **Arayüz metinleri:** `Shared/Localization.swift` içindeki `L("Türkçe", "English")` ile seçiliyor; Türkçe cihazda ilk, diğer dillerde ikinci metin gösteriliyor.
-- **Siri ve widget metinleri:** Siri/Kestirmeler ve widget galerisi gibi sistemin okuduğu sabit metinler `Shared/Localizable.xcstrings` ve `App/AppShortcuts.xcstrings` kataloglarında (kaynak dil `en`, çeviri `tr`). Projenin geliştirme dili `en`; Türkçe ve İngilizce dışındaki dillerde arayüz İngilizce açılır.
-- **Para birimi:** Cihaz bölgesinden okunuyor (`Locale.current.currency`): TR → ₺, US → $, Euro bölgesi → €, GB → £. Binlik ve ondalık ayırıcılar ile sembolün önde mi sonda mı olduğu da yerel ayardan geliyor (`₺1.250,50`, `$1,250.50`, `1.250,50 €`).
-- **Yabancı para birimi:** Metinde açıkça başka bir para birimi geçen kayıt (`$14.50` ama cihaz TR) kendi sembolüyle saklanır ve listelenir. Kur çevrimi yapılmadığı için toplamlara, bütçeye ve kategori analizine dahil edilmez.
-- **Ayrıştırıcı iki dili de okur:** `642,50` / `642.50` / `1.250,00` / `1,250.00` · `3t` / `3x` / `üç taksit` / `in four installments` · `dün` / `yesterday` · `+Maaş` / `+Salary` / `Refund +120` · Türk banka SMS'leri ve `Card ending in 4532 at Whole Foods for $84.50` gibi İngilizce bildirimler.
+- **Diller:** Türkçe, İngilizce, Norveççe (Bokmål), İsveççe, Danca, Almanca. Diğer dillerde arayüz İngilizce açılır.
+- **Marka:** Cihaz dili Türkçe ise uygulamanın adı **Kuruş**, diğer tüm dillerde **Cent** (`AppLanguage.brandName`). Ana ekrandaki ad `InfoPlist.xcstrings` ile yerelleştirildi.
+- **Arayüz metinleri:** Tümü `String(localized:)` ile `Shared/Localizable.xcstrings` kataloğundan gelir (kaynak dil `en`; çeviriler `tr`, `nb`, `sv`, `da`, `de`; sayıya bağlı metinlerde çoğul kuralları). Yeni metin eklerken İngilizce anahtarı koda yazın, çevirileri Xcode'un String Catalog düzenleyicisinden girin.
+- **Siri ve widget metinleri:** `Shared/Localizable.xcstrings` ve `App/AppShortcuts.xcstrings`.
+- **Dile göre örnekler:** Açılış demosu, giriş ipuçları, widget çipleri, Ayarlar ipuçları ve otomasyon rehberindeki örnek bildirim `QuickSamples` (`Shared/Localization.swift`) içinde dile göre tanımlıdır (ör. nb: `Kiwi 450`, `Netflix 149 DNB`; de: `REWE 45`, `Netflix 13 Sparkasse`).
+- **Para birimi:** Cihaz bölgesinden okunuyor (`Locale.current.currency`): TR → ₺, US → $, Euro bölgesi → €, NO/SE/DK → kr. Binlik ve ondalık ayırıcılar ile sembolün yeri yerel ayardan gelir (`₺1.250,50`, `$1,250.50`, `1.250,50 €`, `1 250,50 kr`, `1.250,50 kr.`). Yüzdeler de yereldir (`%62`, `62%`, `62 %`).
+- **Yabancı para birimi:** Metinde açıkça başka bir para birimi geçen kayıt (`$14.50` ama cihaz TR) kendi sembolüyle saklanır ve listelenir. Kur çevrimi yapılmadığı için toplamlara, bütçeye ve kategori analizine dahil edilmez. `kr` bölgenin kronu sayılır (NO → NOK, SE → SEK, DK → DKK).
+- **Ayrıştırıcı:** TR + EN'e ek olarak NB / SV / DA / DE yazılı girişleri okur: `i går` / `igår` / `gestern`, `+Lønn` / `+Lön` / `+Løn` / `+Gehalt`, `3 avdrag` / `3 rater` / `3 Raten` / `3x`, `1 250,50 kr`, İskandinav ve Alman bankaları (DNB, Nordea, Swedbank, Danske Bank, Sparkasse…), yerel market ve markalar (Rema 1000, Kiwi, ICA, Netto, REWE…) ve `Kortkjøp … hos KIWI … slutter på 4532` gibi bildirimler. Yazıyla söylenen sayılar (dikte) yalnızca TR ve EN'de okunur; iOS diktesi diğer dillerde tutarları zaten rakamla yazar. Yeni markalar: yapay zekâ abonelikleri (Gemini, Grok, Mistral), Türk internet ve dijital TV sağlayıcıları (Superonline, Turknet, Tivibu, Digiturk…) ile Norveç, İsveç, Danimarka ve Almanya'ya özgü market, ulaşım ve operatör markaları. Kira ve aidat ile Fatura kategorisindeki kayıtlar varsayılan olarak aylık tekrarlanır; ek AI kredisi tek seferlik sayılır.
 
 ## Free ve Pro (StoreKit 2)
 
@@ -214,6 +216,23 @@ Otomatik imzalama (*Automatically manage signing*) açıkken Xcode aşağıdakil
   - Gelecek aylarda kayıtlı taksitler ve tekrarlayan aboneliklerin **tahmini** kopyaları görünür. Tahminler kaydedilmez; silinemez ve düzenlenemez.
 - **Kategori analizi:** Özet kartının sağ üstündeki `%` rozeti, seçili ay ve kart filtresi için halka grafiği açar. Birikim ve gelir bu analize dahil değildir.
 - **Uygulama ikonu:** `AppIcon-1024.png`, `KurusAppIconExporter` geometrisinin Python ile çizilmiş bir kopyasıdır. Birebir SwiftUI çıktısı için Xcode'da `BrandLogoView.swift` içindeki “Uygulama ikonu” önizlemesini 1024×1024 dışa aktarıp bu dosyayla değiştirin.
+
+## Düzenleme
+
+- Bir satıra, markanın rozetine dokunmak ya da satırı sağa kaydırmak düzenleme sayfasını açar. Başlık, tutar, tarih, kategori, kart ve not değiştirilebilir.
+- Taksitli kayıtlarda tutar ve tarih değiştirilemez; sayfa bunu kısa bir notla belirtir.
+
+## Tekrarlama
+
+- Tekrar seçenekleri **Asla**, **Aylık** ve **Yıllık**'tır. Tekrarlayan kayıtta tarih alanı “Yenileme tarihi” adını alır ve sonraki tarih altında gösterilir.
+- Gelecek tarihli kayıtlar o ayın listesinde ve tahminlerde görünür.
+- Kira ve aidat ile Fatura kategorisi varsayılan olarak aylık tekrarlanır. Ek AI kredisi tek seferliktir.
+
+## Hatırlatıcılar
+
+- Hatırlatıcılar yalnızca yerel bildirimlerdir; sunucu kullanılmaz ve bildirim cihazda zamanlanır.
+- Bildirim ödeme gününden 0 ile 14 gün önce, saat 09:00'da gelir. Bildirim metninde tutar bulunmaz.
+- Bildirim izni, hatırlatıcı ilk kez açıldığında istenir. İzin kapalıysa düzenleme sayfası Ayarlar'a giden bir düğme gösterir.
 
 ## Doğrulama durumu
 

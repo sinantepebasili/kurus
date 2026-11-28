@@ -17,12 +17,7 @@ struct AutomationGuideSheet: View {
     private var brand: String { AppLanguage.brandName }
 
     /// Dile göre örnek bildirim — rehberdeki önizleme bunu gerçek ayrıştırıcıyla okur.
-    private var sampleNotice: String {
-        L(
-            "4532 ile biten Bonus kartınızla MIGROS işyerinde 642,50 TL harcama yapılmıştır.",
-            "Card ending in 4532 at Whole Foods for $84.50"
-        )
-    }
+    private var sampleNotice: String { QuickSamples.sampleNotice }
 
     var body: some View {
         NavigationStack {
@@ -35,7 +30,7 @@ struct AutomationGuideSheet: View {
                     } else {
                         sectionLabel("APPLE PAY", symbol: "wave.3.right.circle.fill", tint: Theme.emerald)
                         applePaySteps
-                        sectionLabel("BANK SMS", symbol: "message.fill", tint: Theme.ocean)
+                        sectionLabel(String(localized: "BANK SMS"), symbol: "message.fill", tint: Theme.ocean)
                         bankSMSSteps
                     }
 
@@ -54,7 +49,7 @@ struct AutomationGuideSheet: View {
                     } label: {
                         HStack(spacing: 8) {
                             Image(systemName: storeManager.isPro ? "arrow.up.forward.app.fill" : "lock.fill")
-                            Text(L("Kestirmeler’i Aç", "Open Shortcuts"))
+                            Text(String(localized: "Open Shortcuts"))
                         }
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(Theme.background)
@@ -70,12 +65,12 @@ struct AutomationGuideSheet: View {
             }
             .scrollIndicators(.hidden)
             .background(Theme.background)
-            .navigationTitle(L("SMS Otomasyonu", "Auto-Capture"))
+            .navigationTitle(String(localized: "Auto-Capture"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.background, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(L("Bitti", "Done")) { dismiss() }
+                    Button(String(localized: "Done")) { dismiss() }
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Theme.emerald)
                 }
@@ -100,22 +95,22 @@ struct AutomationGuideSheet: View {
                 number: 1,
                 symbol: "wave.3.right",
                 tint: Theme.emerald,
-                title: "Create the automation",
-                detail: "Open **Shortcuts › Automation › ＋** and choose **Transaction**. Pick your Apple Pay cards, keep all categories, and select **Run Immediately**."
+                title: String(localized: "Create the automation"),
+                detail: String(localized: "Open **Shortcuts › Automation › ＋** and choose **Transaction**. Pick your Apple Pay cards, keep all categories, and select **Run Immediately**.")
             )
             GuideStep(
                 number: 2,
                 symbol: "square.stack.3d.up.fill",
                 tint: Theme.ocean,
-                title: "Connect \(brand)",
-                detail: "Tap **New Blank Automation › Add Action** and choose **\(brand) › Add Expense**. In *Expense Text*, insert **Shortcut Input › Merchant**, a space, then **Shortcut Input › Amount**."
+                title: String(localized: "Connect \(brand)"),
+                detail: String(localized: "Tap **New Blank Automation › Add Action** and choose **\(brand) › Add Expense**. In *Expense Text*, insert **Shortcut Input › Merchant**, a space, then **Shortcut Input › Amount**.")
             )
             GuideStep(
                 number: 3,
                 symbol: "checkmark.seal.fill",
                 tint: Theme.violet,
-                title: "Done — tap to pay, it’s logged",
-                detail: "Every Apple Pay purchase now lands in \(brand) with the merchant, amount and category — no typing."
+                title: String(localized: "Done — tap to pay, it’s logged"),
+                detail: String(localized: "Every Apple Pay purchase now lands in \(brand) with the merchant, amount and category — no typing.")
             )
         }
     }
@@ -127,31 +122,22 @@ struct AutomationGuideSheet: View {
                 number: 1,
                 symbol: "message.fill",
                 tint: Theme.emerald,
-                title: L("Otomasyonu başlat", "Create the automation"),
-                detail: L(
-                    "**Kestirmeler › Otomasyon › ＋** yolunu izleyip **Mesaj**’ı seç. *Gönderen* olarak bankanı (ör. Garanti BBVA), *Mesaj şunu içeriyor* alanına **harcama** yaz ve **Hemen Çalıştır**’ı işaretle.",
-                    "Open **Shortcuts › Automation › ＋** and choose **Message**. Set *Sender* to your bank, *Message Contains* to **spent** (or **purchase**), and select **Run Immediately**."
-                )
+                title: String(localized: "Create the automation"),
+                detail: String(localized: "Open **Shortcuts › Automation › ＋** and choose **Message**. Set *Sender* to your bank, *Message Contains* to **spent** (or **purchase**), and select **Run Immediately**.")
             )
             GuideStep(
                 number: 2,
                 symbol: "square.stack.3d.up.fill",
                 tint: Theme.ocean,
-                title: L("\(brand)’a bağla", "Connect \(brand)"),
-                detail: L(
-                    "**Yeni Boş Otomasyon › Eylem Ekle** ile **\(brand) › Harcama Ekle**’yi seç. *Harcama Metni* alanına dokunup **Kestirme Girdisi › İçerik** değişkenini yerleştir.",
-                    "Tap **New Blank Automation › Add Action** and choose **\(brand) › Add Expense**. In *Expense Text*, insert **Shortcut Input › Content**."
-                )
+                title: String(localized: "Connect \(brand)"),
+                detail: String(localized: "Tap **New Blank Automation › Add Action** and choose **\(brand) › Add Expense**. In *Expense Text*, insert **Shortcut Input › Content**.")
             )
             GuideStep(
                 number: 3,
                 symbol: "checkmark.seal.fill",
                 tint: Theme.violet,
-                title: L("Bitti — gerisi otomatik", "Done — the rest is automatic"),
-                detail: L(
-                    "Bir sonraki SMS’te tutar, iş yeri ve kartın (**••4532**) kendiliğinden kaydedilir. Aynı kartla yapılan harcamalar o kartın havuzunda toplanır.",
-                    "The amount, merchant and card (**••4532**) are captured from the next SMS. Purchases on the same card are grouped under that card."
-                )
+                title: String(localized: "Done — the rest is automatic"),
+                detail: String(localized: "The amount, merchant and card (**••4532**) are captured from the next SMS. Purchases on the same card are grouped under that card.")
             )
         }
     }
@@ -190,16 +176,13 @@ struct AutomationGuideSheet: View {
                     .background(Theme.textPrimary, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
             }
 
-            Text(L("30 saniyede\notomatik takip", "Set up once,\ncapture forever"))
+            Text(String(localized: "Set up once,\ncapture forever"))
                 .font(.system(size: 30, weight: .bold))
                 .foregroundStyle(Theme.textPrimary)
                 .lineLimit(2)
                 .minimumScaleFactor(0.75)
 
-            Text(L(
-                "Banka SMS’i geldiği anda iPhone’un yerleşik Kestirmeler uygulaması metni \(brand)’a iletir. Kurulum bir kez yapılır.",
-                "The built-in Shortcuts app hands every Apple Pay purchase or bank SMS to \(brand) the moment it happens. Takes 30 seconds."
-            ))
+            Text(String(localized: "The built-in Shortcuts app hands every Apple Pay purchase or bank SMS to \(brand) the moment it happens. Takes 30 seconds."))
                 .font(.system(size: 15))
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -218,10 +201,7 @@ struct AutomationGuideSheet: View {
 
     private var preview: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(L(
-                "\(brand) BU SMS’İ ŞÖYLE OKUR".uppercased(with: KurusDate.locale),
-                "HOW \(brand.uppercased()) READS THIS"
-            ))
+            Text(String(localized: "How \(brand) reads this").uppercased(with: KurusDate.locale))
                 .font(.system(size: 12, weight: .semibold))
                 .tracking(0.8)
                 .foregroundStyle(Theme.textSecondary)
@@ -235,25 +215,25 @@ struct AutomationGuideSheet: View {
 
             if let parsed = ExpenseParser.parse(sampleNotice) {
                 VStack(spacing: 0) {
-                    resultRow(L("Tutar", "Amount")) {
+                    resultRow(String(localized: "Amount")) {
                         AmountText(amount: parsed.amount ?? 0, size: 15, weight: .semibold, currency: parsed.currencyCode)
                     }
                     divider
-                    resultRow(L("İş yeri", "Merchant")) {
+                    resultRow(String(localized: "Merchant")) {
                         HStack(spacing: 8) {
                             ExpenseBadge(brand: parsed.brand, category: parsed.category, size: 22)
                             Text(parsed.title).font(.system(size: 15, weight: .semibold))
                         }
                     }
                     divider
-                    resultRow(L("Kart", "Card")) {
+                    resultRow(String(localized: "Card")) {
                         // Banka adı biliniyorsa "Bonus ••4532", yoksa yalnızca "••4532"
                         Text((parsed.bankName == nil ? parsed.compactCardLabel : parsed.cardLabel) ?? "—")
                             .font(.system(size: 15, weight: .semibold))
                             .monospacedDigit()
                     }
                     divider
-                    resultRow(L("Kategori", "Category")) {
+                    resultRow(String(localized: "Category")) {
                         Text(parsed.category.title).font(.system(size: 15, weight: .semibold))
                     }
                 }
@@ -286,10 +266,7 @@ struct AutomationGuideSheet: View {
             Image(systemName: "lock.shield.fill")
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(Theme.emerald)
-            Text(L(
-                "SMS’lerin cihazından hiç çıkmaz. Kestirme yalnızca metni \(brand)’a verir; sunucu, hesap ya da üçüncü taraf yok.",
-                "Nothing leaves your iPhone. Shortcuts only hands the text to \(brand) — no server, no account, no third party."
-            ))
+            Text(String(localized: "Nothing leaves your iPhone. Shortcuts only hands the text to \(brand) — no server, no account, no third party."))
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)

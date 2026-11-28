@@ -18,23 +18,23 @@ enum ExpenseCategory: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .food: L("Yemek", "Food")
-        case .coffee: L("Kahve", "Coffee")
-        case .market: L("Market", "Groceries")
-        case .transport: L("Ulaşım", "Transport")
-        case .shopping: L("Alışveriş", "Shopping")
-        case .technology: L("Teknoloji", "Tech")
-        case .housing: L("Konut", "Housing")
-        case .bills: L("Fatura", "Bills")
-        case .tax: L("Vergi & Resmi", "Tax & Government")
-        case .subscription: L("Abonelik", "Subscriptions")
-        case .entertainment: L("Eğlence", "Entertainment")
-        case .health: L("Sağlık", "Health")
-        case .travel: L("Seyahat", "Travel")
-        case .education: L("Eğitim", "Education")
-        case .savings: L("Birikim", "Savings")
-        case .income: L("Gelir", "Income")
-        case .other: L("Diğer", "Other")
+        case .food: String(localized: "Food")
+        case .coffee: String(localized: "Coffee")
+        case .market: String(localized: "Groceries")
+        case .transport: String(localized: "Transport")
+        case .shopping: String(localized: "Shopping")
+        case .technology: String(localized: "Tech")
+        case .housing: String(localized: "Housing")
+        case .bills: String(localized: "Bills")
+        case .tax: String(localized: "Tax & Government")
+        case .subscription: String(localized: "Subscriptions")
+        case .entertainment: String(localized: "Entertainment")
+        case .health: String(localized: "Health")
+        case .travel: String(localized: "Travel")
+        case .education: String(localized: "Education")
+        case .savings: String(localized: "Savings")
+        case .income: String(localized: "Income")
+        case .other: String(localized: "Other")
         }
     }
 
@@ -89,8 +89,8 @@ enum ExpenseCategory: String, Codable, CaseIterable, Identifiable, Sendable {
 struct PaymentCard: Codable, Identifiable, Hashable, Sendable {
     /// Kartsız harcamaların havuzu. Banka (debit) kartı harcamaları hesap kesimine tabi olmadığı
     /// için burada izlenir; etiket gerçek dünyadaki karşılığını söyler (Heuristic #2).
-    static var cashTitle: String { L("Nakit / Banka Kartı", "Cash / Debit") }
-    static var cashShortTitle: String { L("Nakit", "Cash") }
+    static var cashTitle: String { String(localized: "Cash / Debit") }
+    static var cashShortTitle: String { String(localized: "Cash") }
 
     /// Kalıcı, benzersiz kimlik. Yeni kartlar `UUID().uuidString` alır; ad değişse de, iki kart aynı
     /// adı taşısa da tüm güncellemeler (ad, hesap kesim günü) yalnızca bu kimlikle yapılır.
@@ -107,7 +107,7 @@ struct PaymentCard: Codable, Identifiable, Hashable, Sendable {
 
     var displayName: String {
         if let nickname, !nickname.trimmingCharacters(in: .whitespaces).isEmpty { return nickname }
-        return isBankUnknown ? L("Kart", "Card") : bankName
+        return isBankUnknown ? String(localized: "Card") : bankName
     }
 
     /// Banka adı bilinmiyor mu? (Eski sürümler bilinmeyen bankayı "Kart" olarak saklıyordu.)
@@ -131,6 +131,10 @@ struct InstallmentInfo: Codable, Hashable, Sendable {
     var label: String { "\(index)/\(count)" }
 }
 
+// MARK: - Tekrar aralığı
+
+enum RecurrenceInterval: String, Codable, Sendable { case monthly, yearly }
+
 // MARK: - Harcama
 
 struct Expense: Codable, Identifiable, Hashable, Sendable {
@@ -149,6 +153,10 @@ struct Expense: Codable, Identifiable, Hashable, Sendable {
     /// ISO para birimi. `nil` → cihazın ana para birimi (`Money.homeCurrency`).
     /// Yabancı para birimli kayıtlar (ör. yurt dışında "$14.50") kur çevrimi yapılmadığı için toplamlara girmez.
     var currencyCode: String?
+    /// Tekrar aralığı. `nil` + `isRecurring` → aylık. Eski kayıtlar bu alan olmadan da okunur.
+    var recurrenceInterval: RecurrenceInterval?
+    /// Yenilemeden kaç gün önce hatırlatılacağı (0 = aynı gün). `nil` → hatırlatma yok.
+    var reminderDaysBefore: Int?
 
     init(
         id: UUID = UUID(),
@@ -162,7 +170,9 @@ struct Expense: Codable, Identifiable, Hashable, Sendable {
         isRecurring: Bool = false,
         isDemo: Bool = false,
         note: String? = nil,
-        currencyCode: String? = nil
+        currencyCode: String? = nil,
+        recurrenceInterval: RecurrenceInterval? = nil,
+        reminderDaysBefore: Int? = nil
     ) {
         self.id = id
         self.title = title
@@ -176,9 +186,14 @@ struct Expense: Codable, Identifiable, Hashable, Sendable {
         self.isDemo = isDemo
         self.note = note
         self.currencyCode = currencyCode
+        self.recurrenceInterval = recurrenceInterval
+        self.reminderDaysBefore = reminderDaysBefore
     }
 
     var brand: Brand? { brandID.flatMap(BrandEngine.brand(id:)) }
+
+    /// Etkin tekrar aralığı: tekrarlayan değilse `nil`, aralık yazılmamışsa aylık.
+    var effectiveInterval: RecurrenceInterval? { isRecurring ? (recurrenceInterval ?? .monthly) : nil }
 
     /// Ana para biriminde mi (toplamlara dahil mi)?
     var isHomeCurrency: Bool { currencyCode == nil || currencyCode == Money.homeCurrency }
@@ -305,7 +320,8 @@ enum Ledger {
         let daysInMonth = cal.range(of: .day, in: .month, for: monthStart)?.count ?? 28
 
         return latestRecurring(in: s, now: now).compactMap { source in
-            guard !existingKeys.contains(recurringKey(source)) else { return nil }
+            guard !existingKeys.contains(recurringKey(source)),
+                  recurs(source, inMonth: monthStart) else { return nil }
             var comps = cal.dateComponents([.year, .month], from: monthStart)
             let original = cal.dateComponents([.day, .hour, .minute], from: source.date)
             comps.day = min(original.day ?? 1, daysInMonth)
@@ -323,9 +339,43 @@ enum Ledger {
                 isRecurring: true,
                 isDemo: source.isDemo,
                 note: source.note,
-                currencyCode: source.currencyCode
+                currencyCode: source.currencyCode,
+                recurrenceInterval: source.recurrenceInterval,
+                reminderDaysBefore: source.reminderDaysBefore
             )
         }
+    }
+
+    /// Aylık kaynak her aya düşer; yıllık kaynak yalnızca kendi ay numarasıyla eşleşen aya düşer.
+    /// Kaynak yalnızca kendi ayından SONRAKI aylara düşer (kendi ayında gerçek kayıt zaten vardır).
+    private static func recurs(_ source: Expense, inMonth month: Date) -> Bool {
+        guard startOfMonth(month) > startOfMonth(source.date) else { return false }
+        return switch source.effectiveInterval {
+        case .yearly: calendar.component(.month, from: source.date) == calendar.component(.month, from: month)
+        case .monthly: true
+        case nil: false
+        }
+    }
+
+    /// `now`'dan kesin olarak sonraki yenileme tarihi. Aylık: her ayın aynı günü, yıllık: her yılın aynı ay ve günü.
+    /// Kısa aylarda (Şubat, 31. gün) ayın son gününe sabitlenir. Tekrarlayan değilse `nil`.
+    static func nextRenewal(of e: Expense, after now: Date) -> Date? {
+        guard let interval = e.effectiveInterval else { return nil }
+        // Gelecek tarihli kayıtta ilk yenileme girilen tarihin kendisidir.
+        if e.date > now { return e.date }
+        let cal = calendar
+        let component: Calendar.Component = interval == .yearly ? .year : .month
+        // Her adayı özgün tarihten üretmek (31 Ocak + 2 ay = 31 Mart) günü kaybettirmez.
+        let elapsed = cal.dateComponents([component], from: e.date, to: now).value(for: component) ?? 0
+        func candidate(_ step: Int) -> Date? { cal.date(byAdding: component, value: step, to: e.date) }
+        var step = max(1, elapsed)
+        while step > 1, let earlier = candidate(step - 1), earlier > now { step -= 1 }
+        for _ in 0..<4 {
+            guard let next = candidate(step) else { return nil }
+            if next > now { return next }
+            step += 1
+        }
+        return nil
     }
 
     private static func recurringKey(_ e: Expense) -> String {
@@ -380,7 +430,7 @@ enum Ledger {
 
     /// Son tekrarlayan gider kayıtları (marka ya da başlığa göre en yenisi).
     private static func latestRecurring(in s: KurusSnapshot, now: Date) -> [Expense] {
-        let recurring = s.expenses.filter { $0.isRecurring && $0.installment == nil && $0.date <= now }
+        let recurring = s.expenses.filter { $0.isRecurring && $0.installment == nil }
         return Dictionary(grouping: recurring) { recurringKey($0) }
             .compactMap { $0.value.max { $0.date < $1.date } }
     }
@@ -399,7 +449,7 @@ enum Ledger {
             items.append(UpcomingPayment(
                 id: "inst-\(e.id.uuidString)",
                 title: e.title,
-                subtitle: "\(L("Taksit", "Installment")) \(e.installment?.label ?? "")",
+                subtitle: "\(String(localized: "Installment")) \(e.installment?.label ?? "")",
                 date: e.date,
                 amount: e.amount,
                 brandID: e.brandID,
@@ -410,11 +460,11 @@ enum Ledger {
 
         // 2) Abonelik yenilemeleri
         for e in latestRecurring(in: s, now: now) where !e.category.isIncome {
-            guard let next = cal.date(byAdding: .month, value: 1, to: e.date), next > now, next <= horizon else { continue }
+            guard let next = nextRenewal(of: e, after: now), next <= horizon else { continue }
             items.append(UpcomingPayment(
                 id: "sub-\(e.id.uuidString)",
                 title: e.title,
-                subtitle: L("Yenileme", "Renews"),
+                subtitle: String(localized: "Renews"),
                 date: next,
                 amount: e.amount,
                 brandID: e.brandID,
@@ -432,7 +482,7 @@ enum Ledger {
             items.append(UpcomingPayment(
                 id: "stmt-\(card.id)",
                 title: card.pillTitle,
-                subtitle: L("Hesap kesimi", "Statement"),
+                subtitle: String(localized: "Statement closes"),
                 date: next,
                 amount: due > 0 ? due : nil,
                 brandID: nil,
@@ -452,7 +502,7 @@ enum Ledger {
         let scheduled = spending(s.expenses.filter {
             $0.date > now && cal.isDate($0.date, equalTo: target, toGranularity: .month)
         })
-        let recurring = spending(latestRecurring(in: s, now: now))
+        let recurring = spending(latestRecurring(in: s, now: now).filter { recurs($0, inMonth: target) })
         return scheduled + recurring
     }
 }
@@ -498,8 +548,8 @@ enum KurusDate {
 
     static func dayHeader(_ date: Date) -> String {
         let cal = Ledger.calendar
-        if cal.isDateInToday(date) { return L("Bugün", "Today") }
-        if cal.isDateInYesterday(date) { return L("Dün", "Yesterday") }
+        if cal.isDateInToday(date) { return String(localized: "Today") }
+        if cal.isDateInYesterday(date) { return String(localized: "Yesterday") }
         return date.formatted(.dateTime.day().month(.wide).weekday(.wide).locale(locale))
     }
 
@@ -507,9 +557,9 @@ enum KurusDate {
         let cal = Ledger.calendar
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: now), to: cal.startOfDay(for: date)).day ?? 0
         switch days {
-        case ..<1: return L("Bugün", "Today")
-        case 1: return L("Yarın", "Tomorrow")
-        default: return L("\(days) gün", "in \(days) days")
+        case ..<1: return String(localized: "Today")
+        case 1: return String(localized: "Tomorrow")
+        default: return String(localized: "in \(days) days")
         }
     }
 

@@ -116,7 +116,7 @@ struct SummaryCardView: View {
                 }
                 .buttonStyle(.plain)
                 .layoutPriority(1)
-                .accessibilityHint(L("Dokunarak tutarları gizle ya da göster", "Tap to hide or show amounts"))
+                .accessibilityHint(String(localized: "Tap to hide or show amounts"))
 
                 budgetLimit(budget: budget, incomeDriven: incomeDriven)
                     .fixedSize()
@@ -136,7 +136,7 @@ struct SummaryCardView: View {
 
     private var monthStepper: some View {
         HStack(spacing: 6) {
-            stepButton("chevron.left", enabled: !storeManager.isPro || canGoBack, label: L("Önceki ay", "Previous month")) { shiftMonth(by: -1) }
+            stepButton("chevron.left", enabled: !storeManager.isPro || canGoBack, label: String(localized: "Previous month")) { shiftMonth(by: -1) }
 
             Button {
                 guard !isCurrentMonth else { return }
@@ -152,9 +152,9 @@ struct SummaryCardView: View {
                     .contentTransition(.interpolate)
             }
             .buttonStyle(.plain)
-            .accessibilityHint(isCurrentMonth ? "" : L("Bu aya dönmek için dokun", "Tap to return to this month"))
+            .accessibilityHint(isCurrentMonth ? "" : String(localized: "Tap to return to this month"))
 
-            stepButton("chevron.right", enabled: !storeManager.isPro || canGoForward, label: L("Sonraki ay", "Next month")) { shiftMonth(by: 1) }
+            stepButton("chevron.right", enabled: !storeManager.isPro || canGoForward, label: String(localized: "Next month")) { shiftMonth(by: 1) }
         }
     }
 
@@ -197,10 +197,10 @@ struct SummaryCardView: View {
 
     private var filterLabel: String {
         switch filter {
-        case .all: return isFutureMonth ? L("PLANLANAN", "SCHEDULED") : L("TÜM HARCAMALAR", "ALL SPENDING")
+        case .all: return isFutureMonth ? String(localized: "SCHEDULED") : String(localized: "ALL SPENDING")
         case .cash: return PaymentCard.cashTitle.uppercased(with: KurusDate.locale)
         case .card(let id):
-            return (store.card(id: id)?.pillTitle ?? L("KART", "CARD")).uppercased(with: KurusDate.locale)
+            return (store.card(id: id)?.pillTitle ?? String(localized: "CARD")).uppercased(with: KurusDate.locale)
         }
     }
 
@@ -209,9 +209,9 @@ struct SummaryCardView: View {
     private var scopeTitle: String {
         let scope: String
         switch filter {
-        case .all: scope = L("Tüm harcamalar", "All spending")
+        case .all: scope = String(localized: "All spending")
         case .cash: scope = PaymentCard.cashTitle
-        case .card(let id): scope = store.card(id: id)?.pillTitle ?? L("Kart", "Card")
+        case .card(let id): scope = store.card(id: id)?.pillTitle ?? String(localized: "Card")
         }
         return "\(KurusDate.monthYear(month)) · \(scope)"
     }
@@ -248,7 +248,7 @@ struct SummaryCardView: View {
             .padding(.vertical, -11)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(L("Kategori analizi", "Category breakdown"))
+        .accessibilityLabel(String(localized: "Category breakdown"))
     }
 
     // MARK: - Bütçe limiti / gelir havuzu
@@ -266,7 +266,7 @@ struct SummaryCardView: View {
                 prefix: "/ "
             )
             .privacyBlur()
-            .accessibilityLabel(L("Bu ayın geliri", "This month’s income") + " " + CurrencyFormat.string(budget, fraction: false))
+            .accessibilityLabel(String(localized: "This month’s income") + " " + CurrencyFormat.string(budget, fraction: false))
         } else if isEditingBudget {
             HStack(spacing: 4) {
                 Text("/ \(CurrencyFormat.style().symbol)")
@@ -289,7 +289,7 @@ struct SummaryCardView: View {
                         .foregroundStyle(Theme.emerald)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(L("Bütçeyi kaydet", "Save budget"))
+                .accessibilityLabel(String(localized: "Save budget"))
             }
             .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .leading)))
         } else {
@@ -310,7 +310,7 @@ struct SummaryCardView: View {
                 .privacyBlur()
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(L("Aylık bütçe limiti, düzenlemek için dokun", "Monthly budget, tap to edit"))
+            .accessibilityLabel(String(localized: "Monthly budget, tap to edit"))
         }
     }
 
@@ -337,21 +337,21 @@ struct SummaryCardView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "line.3.horizontal.decrease.circle.fill")
                         .foregroundStyle(Theme.ocean)
-                    Text(L("Bu ayki harcamanın \(Percent.string(share))’i bu havuzda", "\(Percent.string(share)) of this month’s spending"))
+                    Text(String(localized: "\(Percent.string(share)) of this month’s spending"))
                 }
             } else if isFutureMonth {
                 HStack(spacing: 6) {
                     Image(systemName: "calendar.badge.clock")
                         .foregroundStyle(Theme.ocean)
-                    Text(L("Taksit ve aboneliklerden tahmini yük", "Projected from installments & subscriptions"))
+                    Text(String(localized: "Projected from installments & subscriptions"))
                 }
             } else if remaining < 0 {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(Theme.coral)
                     Text(incomeDriven
-                        ? L("Gelir \(fmt(-remaining)) aşıldı", "\(fmt(-remaining)) over income")
-                        : L("Bütçe \(fmt(-remaining)) aşıldı", "\(fmt(-remaining)) over budget"))
+                        ? String(localized: "\(fmt(-remaining)) over income")
+                        : String(localized: "\(fmt(-remaining)) over budget"))
                         .foregroundStyle(Theme.coral)
                 }
             } else if isCurrentMonth {
@@ -359,16 +359,16 @@ struct SummaryCardView: View {
                     Image(systemName: incomeDriven ? "arrow.down.left.circle.fill" : "gauge.with.dots.needle.33percent")
                         .foregroundStyle(Theme.emerald)
                     Text(incomeDriven
-                        ? L("Gelirden \(fmt(remaining)) kaldı · günde \(fmt(dailyAllowance(remaining)))", "\(fmt(remaining)) of income left · \(fmt(dailyAllowance(remaining)))/day")
-                        : L("\(fmt(remaining)) kaldı · günde \(fmt(dailyAllowance(remaining)))", "\(fmt(remaining)) left · \(fmt(dailyAllowance(remaining)))/day"))
+                        ? String(localized: "\(fmt(remaining)) of income left · \(fmt(dailyAllowance(remaining)))/day")
+                        : String(localized: "\(fmt(remaining)) left · \(fmt(dailyAllowance(remaining)))/day"))
                 }
             } else {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(Theme.emerald)
                     Text(incomeDriven
-                        ? L("Ay kapandı · gelirden \(fmt(remaining)) arttı", "Month closed · \(fmt(remaining)) of income saved")
-                        : L("Ay kapandı · \(fmt(remaining)) arttı", "Month closed · \(fmt(remaining)) under budget"))
+                        ? String(localized: "Month closed · \(fmt(remaining)) of income saved")
+                        : String(localized: "Month closed · \(fmt(remaining)) under budget"))
                 }
             }
         }
@@ -412,9 +412,9 @@ struct SummaryCardView: View {
             .animation(Theme.spring, value: spendShare)
 
             HStack {
-                legend(color: Theme.ocean, symbol: "circle.fill", title: L("Gerçek Harcama", "Spending"), share: total > 0 ? spendShare : 0)
+                legend(color: Theme.ocean, symbol: "circle.fill", title: String(localized: "Spending"), share: total > 0 ? spendShare : 0)
                 Spacer(minLength: 8)
-                legend(color: Theme.violet, symbol: "diamond.fill", title: L("Birikim / Yatırım", "Savings / Investing"), share: savedShare)
+                legend(color: Theme.violet, symbol: "diamond.fill", title: String(localized: "Savings / Investing"), share: savedShare)
             }
         }
     }
@@ -443,9 +443,9 @@ struct SummaryCardView: View {
     private var cardPills: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                pill(title: L("Tümü", "All"), symbol: "square.stack.fill", value: .all)
+                pill(title: String(localized: "All"), symbol: "square.stack.fill", value: .all)
                 pill(title: PaymentCard.cashTitle, symbol: "banknote.fill", value: .cash)
-                    .accessibilityHint(L("Kredi kartı dışındaki ödemeler: nakit ve banka kartı", "Payments not on a credit card: cash and debit"))
+                    .accessibilityHint(String(localized: "Payments not on a credit card: cash and debit"))
                 ForEach(store.cards) { card in
                     cardPill(card)
                 }
@@ -484,8 +484,8 @@ struct SummaryCardView: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
-            .accessibilityHint(L("Düzenlemek için basılı tut", "Touch and hold to edit"))
-            .accessibilityAction(named: L("Kartı Düzenle", "Edit Card")) {
+            .accessibilityHint(String(localized: "Touch and hold to edit"))
+            .accessibilityAction(named: String(localized: "Edit Card")) {
                 editingCard = CardEditTarget(id: cardID)
             }
     }
@@ -520,10 +520,10 @@ struct SummaryCardView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
                     Image(systemName: "calendar.badge.clock")
-                    Text(L("Yaklaşan Ödemeler", "Upcoming"))
+                    Text(String(localized: "Upcoming"))
                     Spacer(minLength: 8)
                     if nextMonth > 0, let date = Ledger.calendar.date(byAdding: .month, value: 1, to: .now) {
-                        Text(L("\(KurusDate.monthName(date)) yükü \(CurrencyFormat.string(nextMonth, fraction: false))", "\(KurusDate.monthName(date)): \(CurrencyFormat.string(nextMonth, fraction: false))"))
+                        Text(String(localized: "\(KurusDate.monthName(date)): \(CurrencyFormat.string(nextMonth, fraction: false))"))
                             .monospacedDigit()
                             .foregroundStyle(Theme.amber)
                             .privacyBlur()
@@ -581,6 +581,7 @@ private struct UpcomingChip: View {
                     .foregroundStyle(item.kind == .statement ? Theme.ocean : Theme.textSecondary)
                     .monospacedDigit()
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
 
             if let amount = item.amount {
@@ -610,7 +611,7 @@ private struct EditCardAction: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if let cardID {
-            content.accessibilityAction(named: L("Kartı Düzenle", "Edit Card")) { onEditCard(cardID) }
+            content.accessibilityAction(named: String(localized: "Edit Card")) { onEditCard(cardID) }
         } else {
             content
         }
@@ -651,10 +652,10 @@ struct CardEditorSheet: View {
                             .frame(width: 36, height: 36)
                             .background(Theme.ocean.opacity(0.16), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(card.isBankUnknown ? L("Kart", "Card") : card.bankName)
+                            Text(card.isBankUnknown ? String(localized: "Card") : card.bankName)
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(Theme.textPrimary)
-                            Text(card.last4.map { L("••\($0) ile biten kart", "Card ending in \($0)") } ?? L("Son 4 hane henüz bilinmiyor", "Last 4 digits not known yet"))
+                            Text(card.last4.map { String(localized: "Card ending in \($0)") } ?? String(localized: "Last 4 digits not known yet"))
                                 .font(.system(size: 13))
                                 .monospacedDigit()
                                 .foregroundStyle(Theme.textSecondary)
@@ -662,12 +663,12 @@ struct CardEditorSheet: View {
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(L("GÖRÜNEN AD", "DISPLAY NAME"))
+                        Text(String(localized: "DISPLAY NAME"))
                             .font(.system(size: 11, weight: .semibold))
                             .tracking(0.6)
                             .foregroundStyle(Theme.textSecondary)
-                        TextField(text: $name, prompt: Text(card.isBankUnknown ? L("Örn. Bonus Platinum", "e.g. Sapphire Reserve") : card.bankName).foregroundStyle(Theme.textMuted)) {
-                            Text(L("Görünen ad", "Display name"))
+                        TextField(text: $name, prompt: Text(card.isBankUnknown ? String(localized: "e.g. Sapphire Reserve") : card.bankName).foregroundStyle(Theme.textMuted)) {
+                            Text(String(localized: "Display name"))
                         }
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(Theme.textPrimary)
@@ -682,14 +683,14 @@ struct CardEditorSheet: View {
                     }
 
                     HStack {
-                        Label(L("Hesap Kesim Günü", "Statement Day"), systemImage: "calendar")
+                        Label(String(localized: "Statement Day"), systemImage: "calendar")
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(Theme.textPrimary)
                         Spacer(minLength: 8)
-                        Picker(L("Hesap Kesim Günü", "Statement Day"), selection: $statementDay) {
-                            Text(L("Belirtilmedi", "Not set")).tag(0)
+                        Picker(String(localized: "Statement Day"), selection: $statementDay) {
+                            Text(String(localized: "Not set")).tag(0)
                             ForEach(1...31, id: \.self) { day in
-                                Text(L("Her ayın \(day). günü", "Day \(day) of each month")).tag(day)
+                                Text(String(localized: "Day \(day) of each month")).tag(day)
                             }
                         }
                         .pickerStyle(.menu)
@@ -705,7 +706,7 @@ struct CardEditorSheet: View {
                         nameFocused = false
                         pendingDelete = card
                     } label: {
-                        Label(L("Kartı Sil", "Delete Card"), systemImage: "trash")
+                        Label(String(localized: "Delete Card"), systemImage: "trash")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Theme.coral)
                             .frame(maxWidth: .infinity)
@@ -714,23 +715,23 @@ struct CardEditorSheet: View {
                     }
                     .buttonStyle(.plain)
                 } else {
-                    Text(L("Bu kart artık yok.", "This card no longer exists."))
+                    Text(String(localized: "This card no longer exists."))
                         .foregroundStyle(Theme.textSecondary)
                 }
                 Spacer(minLength: 0)
             }
             .padding(Theme.gutter)
             .background(Theme.surface)
-            .navigationTitle(L("Kartı Düzenle", "Edit Card"))
+            .navigationTitle(String(localized: "Edit Card"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.surface, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(L("Vazgeç", "Cancel")) { dismiss() }
+                    Button(String(localized: "Cancel")) { dismiss() }
                         .foregroundStyle(Theme.textSecondary)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(L("Kaydet", "Save"), action: save)
+                    Button(String(localized: "Save"), action: save)
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Theme.emerald)
                         .disabled(card == nil)
@@ -773,23 +774,21 @@ struct CardDeletionDialog: ViewModifier {
 
     func body(content: Content) -> some View {
         content.confirmationDialog(
-            L("‘\(card?.pillTitle ?? "")’ kartını silmek üzeresiniz. Bu karta bağlı harcamalar ne olsun?",
-              "You’re about to delete ‘\(card?.pillTitle ?? "")’. What should happen to its expenses?"),
+            String(localized: "You’re about to delete ‘\(card?.pillTitle ?? "")’. What should happen to its expenses?"),
             isPresented: Binding(get: { card != nil }, set: { if !$0 { card = nil } }),
             titleVisibility: .visible,
             presenting: card
         ) { target in
-            Button(L("Sadece Kartı Sil (Harcamaları \(PaymentCard.cashTitle)’na Aktar)",
-                     "Delete Card Only (Move Expenses to \(PaymentCard.cashTitle))")) {
+            Button(String(localized: "Delete Card Only (Move Expenses to \(PaymentCard.cashTitle))")) {
                 delete(target, keepExpenses: true)
             }
-            Button(L("Kartı ve Bağlı Harcamaları Sil", "Delete Card and Its Expenses"), role: .destructive) {
+            Button(String(localized: "Delete Card and Its Expenses"), role: .destructive) {
                 delete(target, keepExpenses: false)
             }
-            Button(L("Vazgeç", "Cancel"), role: .cancel) {}
+            Button(String(localized: "Cancel"), role: .cancel) {}
         } message: { target in
             let count = store.expenseCount(forCard: target.id)
-            Text(L("Bu karta bağlı \(count) harcama var.", "\(count) expense(s) are linked to this card."))
+            Text(String(localized: "\(count) expense(s) are linked to this card."))
         }
     }
 

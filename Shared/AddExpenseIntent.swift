@@ -54,18 +54,12 @@ struct AddExpenseIntent: AppIntent {
         let card = first.cardID.flatMap { store.card(id: $0) }
 
         let amount = CurrencyFormat.string(first.amount, currency: first.currencyCode)
-        var message = L("\(first.title) · \(amount) kaydedildi.", "\(first.title) · \(amount) logged.")
+        var message = String(localized: "\(first.title) · \(amount) logged.")
         if let installment = first.installment {
-            message = L(
-                "\(first.title) · \(installment.count) taksit × \(amount) kaydedildi.",
-                "\(first.title) · \(installment.count) installments × \(amount) logged."
-            )
+            message = String(localized: "\(first.title) · \(installment.count) installments × \(amount) logged.")
         }
         if first.category.isIncome {
-            message = L(
-                "\(first.title) · +\(amount) gelir olarak kaydedildi.",
-                "\(first.title) · +\(amount) logged as income."
-            )
+            message = String(localized: "\(first.title) · +\(amount) logged as income.")
         }
 
         return .result(
@@ -87,15 +81,9 @@ enum KurusIntentError: Error, CustomLocalizedStringResourceConvertible {
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .amountNotFound:
-            LocalizedStringResource(stringLiteral: L(
-                "Metinde bir tutar bulamadım. “Kahve 145” gibi yazmayı dene.",
-                "I couldn’t find an amount. Try something like “Coffee 5”."
-            ))
+            LocalizedStringResource(stringLiteral: String(localized: "I couldn’t find an amount. Try something like “Coffee 5”."))
         case .proRequired:
-            LocalizedStringResource(stringLiteral: L(
-                "Kestirmeler ve SMS otomasyonu \(AppLanguage.brandName) Pro ile çalışır. Uygulamayı açıp menüden Pro’ya geçebilirsin.",
-                "Shortcuts and SMS automation are part of \(AppLanguage.brandName) Pro. Open the app and upgrade from the menu."
-            ))
+            LocalizedStringResource(stringLiteral: String(localized: "Shortcuts and SMS automation are part of \(AppLanguage.brandName) Pro. Open the app and upgrade from the menu."))
         }
     }
 }
@@ -111,7 +99,7 @@ struct ExpenseSnippetView: View {
     private var subtitle: String {
         var parts = [expense.category.title]
         parts.append(card?.pillTitle ?? PaymentCard.cashTitle)
-        if let installment = expense.installment { parts.append("\(L("Taksit", "Installment")) \(installment.label)") }
+        if let installment = expense.installment { parts.append("\(String(localized: "Installment")) \(installment.label)") }
         return parts.joined(separator: " · ")
     }
 
@@ -154,7 +142,7 @@ struct ExpenseSnippetView: View {
             VStack(alignment: .leading, spacing: 6) {
                 CapsuleMeter(progress: progress, tint: progress > 1 ? Theme.coral : Theme.emerald)
                 HStack {
-                    Text(L("Bu ay", "This month"))
+                    Text(String(localized: "This month"))
                     Spacer()
                     Text("\(CurrencyFormat.string(monthSpend, fraction: false)) / \(CurrencyFormat.string(budget, fraction: false))")
                         .monospacedDigit()

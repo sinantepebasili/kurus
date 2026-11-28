@@ -47,9 +47,9 @@ final class StoreManager {
         /// Ayarlar ekranındaki plan adı
         var membershipTitle: String {
             switch self {
-            case .monthly: L("Aylık Pro", "Monthly Pro")
-            case .yearly: L("Yıllık Pro", "Yearly Pro")
-            case .lifetime: L("Ömür Boyu Pro", "Lifetime Pro")
+            case .monthly: String(localized: "Monthly Pro")
+            case .yearly: String(localized: "Yearly Pro")
+            case .lifetime: String(localized: "Lifetime Pro")
             }
         }
 
@@ -65,9 +65,9 @@ final class StoreManager {
         /// App Store'a ulaşılamazsa (ürünler henüz yüklenmediyse) gösterilen yedek fiyat
         var fallbackPrice: String {
             switch self {
-            case .monthly: L("₺79,99", "$2.99")
-            case .yearly: L("₺349,99", "$14.99")
-            case .lifetime: L("₺499,99", "$19.99")
+            case .monthly: AppLanguage.isTurkish ? "₺79,99" : "$2.99"
+            case .yearly: AppLanguage.isTurkish ? "₺349,99" : "$14.99"
+            case .lifetime: AppLanguage.isTurkish ? "₺499,99" : "$19.99"
             }
         }
 
@@ -96,8 +96,8 @@ final class StoreManager {
         var message: String? {
             switch self {
             case .idle, .restoring: nil
-            case .restored: L("Satın alımların geri yüklendi.", "Your purchases were restored.")
-            case .nothingToRestore: L("Geri yüklenecek bir satın alma bulunamadı.", "No purchases to restore were found.")
+            case .restored: String(localized: "Your purchases were restored.")
+            case .nothingToRestore: String(localized: "No purchases to restore were found.")
             case .failed(let reason): reason
             }
         }
@@ -268,10 +268,7 @@ final class StoreManager {
         lastError = nil
         if products.isEmpty { await loadProducts() }
         guard let product = product(for: plan) else {
-            lastError = L(
-                "App Store’a şu an ulaşılamıyor. Bağlantını kontrol edip tekrar dene.",
-                "The App Store isn’t reachable right now. Check your connection and try again."
-            )
+            lastError = String(localized: "The App Store isn’t reachable right now. Check your connection and try again.")
             return false
         }
 
@@ -282,7 +279,7 @@ final class StoreManager {
             switch try await product.purchase() {
             case .success(let verification):
                 guard case .verified(let transaction) = verification else {
-                    lastError = L("Satın alma doğrulanamadı.", "The purchase couldn’t be verified.")
+                    lastError = String(localized: "The purchase couldn’t be verified.")
                     return false
                 }
                 await transaction.finish()
@@ -290,7 +287,7 @@ final class StoreManager {
                 return isPro
             case .pending:
                 // Ebeveyn onayı (Ask to Buy) ya da SCA bekleniyor; Transaction.updates sonucu getirir.
-                lastError = L("Satın alma onay bekliyor.", "Your purchase is pending approval.")
+                lastError = String(localized: "Your purchase is pending approval.")
                 return false
             case .userCancelled:
                 return false

@@ -101,10 +101,7 @@ struct PaywallView: View {
                 .tracking(-0.6)
                 .foregroundStyle(Theme.textPrimary)
 
-            Text(L(
-                "Otomatik SMS yakalama, taksit takibi ve interaktif widget’larla tam kontrol.",
-                "Full control with automatic SMS capture, installment tracking and interactive widgets."
-            ))
+            Text(String(localized: "Full control with automatic SMS capture, installment tracking and interactive widgets."))
             .font(.system(size: 14))
             .foregroundStyle(Theme.textSecondary)
             .multilineTextAlignment(.center)
@@ -118,18 +115,10 @@ struct PaywallView: View {
 
     private var powers: some View {
         let rows: [(symbol: String, tint: Color, text: String)] = [
-            ("wand.and.stars", Theme.emerald, L(
-                "Banka SMS’i ile otomatik harcama ve kart yakalama",
-                "Automatic expense & card capture from bank SMS and Apple Pay")),
-            ("creditcard.fill", Theme.ocean, L(
-                "Taksit bölme (3t) ve sınırsız kart ayrımı",
-                "Installment splitting (3x) and unlimited cards")),
-            ("calendar.badge.clock", Theme.amber, L(
-                "Geçmiş aylar arşivi ve gelecek ay taksit yükü",
-                "Past-month archive and upcoming installment load")),
-            ("square.grid.2x2.fill", Theme.violet, L(
-                "İnteraktif ana ekran widget’ları ve PDF/Excel çıktı",
-                "Interactive Home Screen widgets and PDF/Excel export")),
+            ("wand.and.stars", Theme.emerald, String(localized: "Automatic expense & card capture from bank SMS and Apple Pay")),
+            ("creditcard.fill", Theme.ocean, String(localized: "Installment splitting (3x) and unlimited cards")),
+            ("calendar.badge.clock", Theme.amber, String(localized: "Past-month archive and upcoming installment load")),
+            ("square.grid.2x2.fill", Theme.violet, String(localized: "Interactive Home Screen widgets and PDF/Excel export")),
         ]
 
         return VStack(spacing: 0) {
@@ -239,19 +228,19 @@ struct PaywallView: View {
 
     private func title(for plan: StoreManager.Plan) -> String {
         switch plan {
-        case .lifetime: L("Ömür Boyu", "Lifetime")
-        case .yearly: L("Yıllık", "Yearly")
-        case .monthly: L("Aylık", "Monthly")
+        case .lifetime: String(localized: "Lifetime")
+        case .yearly: String(localized: "Yearly")
+        case .monthly: String(localized: "Monthly")
         }
     }
 
     private func badge(for plan: StoreManager.Plan) -> String? {
         switch plan {
         case .lifetime:
-            return L("Tek Seferlik", "One-time")
+            return String(localized: "One-time")
         case .yearly:
             let saving = store.yearlySavingsPercent
-            return saving > 0 ? L("%\(saving) tasarruf", "Save \(saving)%") : nil
+            return saving > 0 ? String(localized: "Save \(Percent.string(Double(saving) / 100))") : nil
         case .monthly:
             return nil
         }
@@ -259,31 +248,25 @@ struct PaywallView: View {
 
     private func caption(for plan: StoreManager.Plan) -> String {
         switch plan {
-        case .lifetime: L("Bir kez öde, hep senin", "Pay once, yours forever")
-        case .yearly: L("Yıllık · her yıl yenilenir", "Yearly · renews every year")
-        case .monthly: L("Aylık · her ay yenilenir", "Monthly · renews every month")
+        case .lifetime: String(localized: "Pay once, yours forever")
+        case .yearly: String(localized: "Yearly · renews every year")
+        case .monthly: String(localized: "Monthly · renews every month")
         }
     }
 
     private func periodSuffix(for plan: StoreManager.Plan) -> String {
         switch plan {
         case .lifetime: ""
-        case .yearly: L("/yıl", "/yr")
-        case .monthly: L("/ay", "/mo")
+        case .yearly: String(localized: "/yr")
+        case .monthly: String(localized: "/mo")
         }
     }
 
     /// Otomatik yenilenen abonelik açıklaması (App Store Review Kılavuzu 3.1.2)
     private var legalNote: some View {
         Text(selected.isSubscription
-            ? L(
-                "Abonelik, dönem bitiminden en az 24 saat önce iptal edilmezse otomatik olarak yenilenir ve ücret Apple hesabından alınır. App Store hesap ayarlarından dilediğin zaman yönetebilir ya da iptal edebilirsin.",
-                "Your subscription renews automatically unless cancelled at least 24 hours before the end of the current period, and is charged to your Apple Account. Manage or cancel anytime in your App Store account settings."
-            )
-            : L(
-                "Tek seferlik ödeme. Abonelik yok, yenileme yok.",
-                "One-time payment. No subscription, no renewals."
-            ))
+            ? String(localized: "Your subscription renews automatically unless cancelled at least 24 hours before the end of the current period, and is charged to your Apple Account. Manage or cancel anytime in your App Store account settings.")
+            : String(localized: "One-time payment. No subscription, no renewals."))
             .font(.system(size: 11.5))
             .foregroundStyle(Theme.textMuted)
             .multilineTextAlignment(.center)
@@ -323,7 +306,7 @@ struct PaywallView: View {
                     if store.isPurchasing {
                         ProgressView().tint(Theme.background)
                     } else {
-                        Text(L("Devam Et", "Continue"))
+                        Text(String(localized: "Continue"))
                             .font(.system(size: 17, weight: .semibold))
                     }
                 }
@@ -362,7 +345,7 @@ struct PaywallView: View {
         .buttonStyle(.plain)
         .padding(.top, 9)
         .padding(.trailing, Theme.gutter - 7)
-        .accessibilityLabel(L("Kapat", "Close"))
+        .accessibilityLabel(String(localized: "Close"))
     }
 }
 
@@ -392,18 +375,18 @@ struct LegalFooterLinks: View {
                             .controlSize(.mini)
                             .tint(Theme.textSecondary)
                     }
-                    Text(L("Satın Alımları Geri Yükle", "Restore Purchases"))
+                    Text(String(localized: "Restore Purchases"))
                 }
             }
             .disabled(store.isRestoring || store.isPurchasing)
 
             Text("·")
 
-            Link(L("Gizlilik Politikası", "Privacy Policy"), destination: LegalLinks.privacy)
+            Link(String(localized: "Privacy Policy"), destination: LegalLinks.privacy)
 
             Text("·")
 
-            Link(L("Kullanım Koşulları (EULA)", "Terms of Use (EULA)"), destination: LegalLinks.terms)
+            Link(String(localized: "Terms of Use (EULA)"), destination: LegalLinks.terms)
         }
         .font(.footnote)
         .foregroundStyle(Theme.textSecondary)
@@ -436,13 +419,13 @@ struct ProWelcomeView: View {
                 .symbolEffect(.bounce, value: appeared)
 
             VStack(spacing: 6) {
-                Text(L("\(AppLanguage.brandName) Pro aktif", "\(AppLanguage.brandName) Pro is active"))
+                Text(String(localized: "\(AppLanguage.brandName) Pro is active"))
                     .font(.system(size: 24, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.textPrimary)
                 Text(plan.membershipTitle)
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Theme.emerald)
-                Text(L("Tüm Pro özellikleri şimdi açık. Teşekkürler!", "All Pro features are unlocked. Thank you!"))
+                Text(String(localized: "All Pro features are unlocked. Thank you!"))
                     .font(.system(size: 14))
                     .foregroundStyle(Theme.textSecondary)
                     .multilineTextAlignment(.center)
@@ -456,7 +439,7 @@ struct ProWelcomeView: View {
             Spacer(minLength: 0)
 
             Button(action: onDone) {
-                Text(L("Bitti", "Done"))
+                Text(String(localized: "Done"))
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Theme.background)
                     .frame(maxWidth: .infinity)
@@ -470,7 +453,7 @@ struct ProWelcomeView: View {
         .onAppear {
             showOffer = storeManager.shouldOfferSelfExpense
             appeared = true
-            AccessibilityNotification.Announcement(L("\(AppLanguage.brandName) Pro aktif", "\(AppLanguage.brandName) Pro is active")).post()
+            AccessibilityNotification.Announcement(String(localized: "\(AppLanguage.brandName) Pro is active")).post()
         }
         .accessibilityElement(children: .contain)
     }
@@ -490,16 +473,14 @@ struct ProSelfExpenseOffer: View {
 
     private var offerTitle: String {
         plan == .monthly
-            ? L("\(brand) Pro aboneliğini (\(price)/ay) yaklaşan sabit ödemelerime de ekle",
-                "Also add \(brand) Pro (\(price)/mo) to my upcoming fixed payments")
-            : L("\(brand) Pro ödemesini (\(price)) bugünkü harcamalarıma kaydet",
-                "Log the \(brand) Pro payment (\(price)) in today’s expenses")
+            ? String(localized: "Also add \(brand) Pro (\(price)/mo) to my upcoming fixed payments")
+            : String(localized: "Log the \(brand) Pro payment (\(price)) in today’s expenses")
     }
 
     var body: some View {
         VStack(spacing: 8) {
             if added {
-                Label(plan == .monthly ? L("Sabit ödemelere eklendi", "Added to fixed payments") : L("Bugüne kaydedildi", "Logged for today"),
+                Label(plan == .monthly ? String(localized: "Added to fixed payments") : String(localized: "Logged for today"),
                       systemImage: "checkmark.circle.fill")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.emerald)
@@ -529,7 +510,7 @@ struct ProSelfExpenseOffer: View {
                 }
                 .buttonStyle(SpringPressStyle())
 
-                Button(L("Şimdi değil", "Not now")) {
+                Button(String(localized: "Not now")) {
                     withAnimation(Theme.spring) { storeManager.dismissSelfExpenseOffer() }
                 }
                 .font(.system(size: 13, weight: .medium))

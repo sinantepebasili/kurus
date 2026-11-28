@@ -44,12 +44,12 @@ struct SettingsSheetView: View {
             }
             .scrollIndicators(.hidden)
             .background(Theme.background)
-            .navigationTitle(L("Ayarlar & Abonelik", "Settings & Subscription"))
+            .navigationTitle(String(localized: "Settings & Subscription"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.background, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(L("Bitti", "Done")) { dismiss() }
+                    Button(String(localized: "Done")) { dismiss() }
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Theme.emerald)
                 }
@@ -82,23 +82,20 @@ struct SettingsSheetView: View {
                 .environment(store)
         }
         .confirmationDialog(
-            L("Tüm Verileri Sıfırla", "Reset All Data"),
+            String(localized: "Reset All Data"),
             isPresented: $confirmReset,
             titleVisibility: .visible
         ) {
-            Button(L("Tüm Verileri Sil", "Delete All Data"), role: .destructive) {
+            Button(String(localized: "Delete All Data"), role: .destructive) {
                 withAnimation(Theme.spring) {
                     store.resetAllData()
                     didReset = true
                 }
                 Haptics.success()
             }
-            Button(L("Vazgeç", "Cancel"), role: .cancel) {}
+            Button(String(localized: "Cancel"), role: .cancel) {}
         } message: {
-            Text(L(
-                "Tüm harcama, kart ve bütçe kayıtlarınız cihazınızdan ve iCloud’dan kalıcı olarak silinecektir. Emin misiniz?",
-                "All of your expenses, cards and budget will be permanently deleted from this device and iCloud. Are you sure?"
-            ))
+            Text(String(localized: "All of your expenses, cards and budget will be permanently deleted from this device and iCloud. Are you sure?"))
         }
         .task { await storeManager.refreshEntitlements() }
         .onDisappear { storeManager.clearRestoreState() }
@@ -108,7 +105,7 @@ struct SettingsSheetView: View {
 
     private var membershipSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionHeader(L("ÜYELİK DURUMU", "MEMBERSHIP"))
+            sectionHeader(String(localized: "MEMBERSHIP"))
 
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
@@ -137,7 +134,7 @@ struct SettingsSheetView: View {
                     Button {
                         showManageSubscriptions = true
                     } label: {
-                        actionLabel(L("Aboneliği Yönet / İptal Et", "Manage / Cancel Subscription"), symbol: "creditcard.and.123")
+                        actionLabel(String(localized: "Manage / Cancel Subscription"), symbol: "creditcard.and.123")
                     }
                     .buttonStyle(SpringPressStyle())
                 } else if !storeManager.isPro {
@@ -145,7 +142,7 @@ struct SettingsSheetView: View {
                         Haptics.tap()
                         showPaywall = true
                     } label: {
-                        Text(L("\(brand) Pro’ya Geç", "Upgrade to \(brand) Pro"))
+                        Text(String(localized: "Upgrade to \(brand) Pro"))
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(Theme.background)
                             .frame(maxWidth: .infinity)
@@ -165,7 +162,7 @@ struct SettingsSheetView: View {
                             Image(systemName: "arrow.clockwise")
                                 .font(.system(size: 13, weight: .semibold))
                         }
-                        Text(L("Satın Alımları Geri Yükle", "Restore Purchases"))
+                        Text(String(localized: "Restore Purchases"))
                             .font(.system(size: 15, weight: .medium))
                         Spacer(minLength: 0)
                     }
@@ -200,7 +197,7 @@ struct SettingsSheetView: View {
 
     private var planTitle: String {
         if let plan = storeManager.activePlan { return plan.membershipTitle }
-        return storeManager.isPro ? "\(brand) Pro" : L("Ücretsiz Plan", "Free Plan")
+        return storeManager.isPro ? "\(brand) Pro" : String(localized: "Free Plan")
     }
 
     /// Aboneliği iptal edilmiş (otomatik yenileme kapalı) ise uyarı tonu
@@ -210,50 +207,40 @@ struct SettingsSheetView: View {
 
     private var statusLine: String {
         guard storeManager.isPro else {
-            return L(
-                "Yazı ve sesli giriş, iCloud yedekleme ve bu ayın analizi ücretsiz.",
-                "Typing and dictation, iCloud backup and this month’s breakdown are free."
-            )
+            return String(localized: "Typing and dictation, iCloud backup and this month’s breakdown are free.")
         }
         switch storeManager.activePlan {
         case .lifetime?:
-            return L("Tek seferlik satın alma · süresiz erişim", "One-time purchase · access forever")
+            return String(localized: "One-time purchase · access forever")
         case .monthly?, .yearly?:
             guard let date = storeManager.expirationDate else {
-                return L("Abonelik aktif", "Subscription active")
+                return String(localized: "Subscription active")
             }
             let day = date.formatted(.dateTime.day().month(.wide).year().locale(KurusDate.locale))
             switch storeManager.willAutoRenew {
-            case true?: return L("\(day) tarihinde yenilenecek", "Renews on \(day)")
-            case false?: return L("\(day) tarihinde sona erecek", "Expires on \(day)")
-            case nil: return L("Dönem sonu: \(day)", "Current period ends \(day)")
+            case true?: return String(localized: "Renews on \(day)")
+            case false?: return String(localized: "Expires on \(day)")
+            case nil: return String(localized: "Current period ends \(day)")
             }
         case nil:
-            return L("Pro aktif", "Pro is active")
+            return String(localized: "Pro is active")
         }
     }
 
     // MARK: - Nasıl Kullanılır? (Heuristic #10 — yardım ve dokümantasyon)
 
     private var tipsSection: some View {
-        let tips: [(command: String, meaning: String)] = AppLanguage.isTurkish
-            ? [
-                ("Kahve 85", "Tutar ve başlık; kategori ile marka kendiliğinden"),
-                ("Kahve 85 bonus", "Kart adı her zaman tutardan sonra yazılır"),
-                ("+Maaş 65000", "Başta + ile gelir; o ayın bütçesi olur"),
-                ("Market 450 dün", "“dün” yazınca dünün tarihiyle kaydedilir"),
-                ("Telefon 36000 3t", "Taksitler gelecek aylara bölünür (Pro)"),
-            ]
-            : [
-                ("Coffee 5", "Amount and title; category and brand are detected"),
-                ("Coffee 5 chase", "The card name always goes after the amount"),
-                ("+Salary 5000", "A leading + logs income; it becomes the month’s budget"),
-                ("Lunch 12 yesterday", "“yesterday” logs it with yesterday’s date"),
-                ("Laptop 1200 3x", "Installments are spread over the coming months (Pro)"),
-            ]
+        let c = QuickSamples.tipCommands
+        let tips: [(command: String, meaning: String)] = [
+            (c.amount, String(localized: "Amount and title; category and brand are detected")),
+            (c.card, String(localized: "The card name always goes after the amount")),
+            (c.income, String(localized: "A leading + logs income; it becomes the month’s budget")),
+            (c.yesterday, String(localized: "“yesterday” logs it with yesterday’s date")),
+            (c.installment, String(localized: "Installments are spread over the coming months (Pro)")),
+        ]
 
         return VStack(alignment: .leading, spacing: 8) {
-            sectionHeader(L("NASIL KULLANILIR? (İPUÇLARI)", "HOW TO USE (TIPS)"))
+            sectionHeader(String(localized: "HOW TO USE (TIPS)"))
 
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(tips, id: \.command) { tip in
@@ -269,8 +256,7 @@ struct SettingsSheetView: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
-                Text(L("Kart haplarına basılı tutarak kartın adını, hesap kesim gününü düzenleyebilir ya da kartı silebilirsin.",
-                       "Touch and hold a card chip to rename it, set its statement day or delete it."))
+                Text(String(localized: "Touch and hold a card chip to rename it, set its statement day or delete it."))
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -289,7 +275,7 @@ struct SettingsSheetView: View {
 
     private var dataSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionHeader(L("iCLOUD & VERİ YÖNETİMİ", "iCLOUD & DATA"))
+            sectionHeader(String(localized: "iCLOUD & DATA"))
 
             // iCloud durumu (Heuristic #1)
             HStack(spacing: 12) {
@@ -299,13 +285,13 @@ struct SettingsSheetView: View {
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(isICloudAvailable
-                         ? L("iCloud Senkronizasyonu: Aktif", "iCloud Sync: On")
-                         : L("iCloud Senkronizasyonu: Kapalı", "iCloud Sync: Off"))
+                         ? String(localized: "iCloud Sync: On")
+                         : String(localized: "iCloud Sync: Off"))
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(Theme.textPrimary)
                     Text(isICloudAvailable
-                         ? L("Kayıtlar kişisel iCloud hesabınla eşitleniyor.", "Records sync with your personal iCloud account.")
-                         : L("Yalnızca bu cihazda. Ayarlar › [Adın] › iCloud’dan açabilirsin.", "This device only. Turn it on in Settings › [Your Name] › iCloud."))
+                         ? String(localized: "Records sync with your personal iCloud account.")
+                         : String(localized: "This device only. Turn it on in Settings › [Your Name] › iCloud."))
                         .font(.system(size: 12.5))
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -319,8 +305,7 @@ struct SettingsSheetView: View {
             // Kayıtlı kartlar
             VStack(spacing: 0) {
                 if store.cards.isEmpty {
-                    Text(L("Henüz kart yok. Banka SMS’i ya da “Kahve 85 bonus” gibi bir girişle kendiliğinden eklenir; listede olmayan kartını aşağıdan ekleyebilirsin.",
-                           "No cards yet. They’re added automatically from a bank SMS or an entry like “Coffee 5 chase”; add a card that isn’t recognized below."))
+                    Text(String(localized: "No cards yet. They’re added automatically from a bank SMS or an entry like “Coffee 5 chase”; add a card that isn’t recognized below."))
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.textSecondary)
                         .padding(14)
@@ -345,7 +330,7 @@ struct SettingsSheetView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "plus.circle.fill")
                         .font(.system(size: 15, weight: .semibold))
-                    Text(L("Kart Ekle", "Add Card"))
+                    Text(String(localized: "Add Card"))
                         .font(.system(size: 15, weight: .semibold))
                     Spacer(minLength: 0)
                     if !storeManager.isPro && store.realCardCount >= ProStatus.freeCardLimit {
@@ -368,7 +353,7 @@ struct SettingsSheetView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "trash.fill")
                         .font(.system(size: 14, weight: .semibold))
-                    Text(L("Tüm Verileri Sıfırla", "Reset All Data"))
+                    Text(String(localized: "Reset All Data"))
                         .font(.system(size: 15, weight: .semibold))
                     Spacer(minLength: 0)
                 }
@@ -380,9 +365,8 @@ struct SettingsSheetView: View {
             .buttonStyle(.plain)
 
             Text(didReset
-                ? L("Tüm kayıtlar bu cihazdan ve iCloud’dan silindi.", "All records were deleted from this device and iCloud.")
-                : L("Kayıtlarınız yalnızca bu cihazda ve kişisel iCloud hesabınızda tutulur.",
-                    "Your records are kept only on this device and in your personal iCloud account."))
+                ? String(localized: "All records were deleted from this device and iCloud.")
+                : String(localized: "Your records are kept only on this device and in your personal iCloud account."))
                 .font(.system(size: 12.5))
                 .foregroundStyle(didReset ? Theme.emerald : Theme.textSecondary)
                 .padding(.horizontal, 4)
@@ -408,9 +392,9 @@ struct SettingsSheetView: View {
                             .foregroundStyle(Theme.textPrimary)
                             .lineLimit(1)
                         Text([
-                            card.statementDay.map { L("Hesap kesimi: her ayın \($0). günü", "Statement: day \($0)") }
-                                ?? L("Hesap kesim günü yok", "No statement day"),
-                            L("\(count) harcama", "\(count) expense(s)"),
+                            card.statementDay.map { String(localized: "Statement: day \($0)") }
+                                ?? String(localized: "No statement day"),
+                            String(localized: "\(count) expense(s)"),
                         ].joined(separator: " · "))
                             .font(.system(size: 12.5))
                             .foregroundStyle(Theme.textSecondary)
@@ -423,7 +407,7 @@ struct SettingsSheetView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint(L("Düzenlemek için dokun", "Tap to edit"))
+            .accessibilityHint(String(localized: "Tap to edit"))
 
             Button {
                 pendingDelete = card
@@ -435,7 +419,7 @@ struct SettingsSheetView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(L("\(card.pillTitle) kartını sil", "Delete \(card.pillTitle)"))
+            .accessibilityLabel(String(localized: "Delete \(card.pillTitle)"))
         }
         .padding(.leading, 14)
         .padding(.trailing, 4)
@@ -446,12 +430,12 @@ struct SettingsSheetView: View {
 
     private var legalSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionHeader(L("HAKKINDA", "ABOUT"))
+            sectionHeader(String(localized: "ABOUT"))
 
             VStack(spacing: 0) {
-                legalRow(L("Gizlilik Politikası", "Privacy Policy"), symbol: "hand.raised.fill", url: LegalLinks.privacy)
+                legalRow(String(localized: "Privacy Policy"), symbol: "hand.raised.fill", url: LegalLinks.privacy)
                 Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 48)
-                legalRow(L("Kullanım Koşulları (EULA)", "Terms of Use (EULA)"), symbol: "doc.text.fill", url: LegalLinks.terms)
+                legalRow(String(localized: "Terms of Use (EULA)"), symbol: "doc.text.fill", url: LegalLinks.terms)
             }
             .craftCard(radius: 16)
 
@@ -546,8 +530,8 @@ struct AddCardSheet: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 14) {
                 field(
-                    title: L("KART ADI", "CARD NAME"),
-                    prompt: L("Örn. Nkolay", "e.g. Chime"),
+                    title: String(localized: "CARD NAME"),
+                    prompt: String(localized: "e.g. Chime"),
                     text: $name,
                     focus: .name
                 )
@@ -557,7 +541,7 @@ struct AddCardSheet: View {
                 }
 
                 field(
-                    title: L("SON 4 HANE (İSTEĞE BAĞLI)", "LAST 4 DIGITS (OPTIONAL)"),
+                    title: String(localized: "LAST 4 DIGITS (OPTIONAL)"),
                     prompt: "1234",
                     text: $last4,
                     focus: .last4,
@@ -578,10 +562,7 @@ struct AddCardSheet: View {
                 }
 
                 // Kısa ve ayırt edici ad; harcamanın SONUNA yazılır (Heuristic #10)
-                Text(L(
-                    "Kısa ve ayırt edici bir ad ver. Harcamanın sonuna yazınca bu karta kaydedilir: “Kahve 85 \(exampleName)”. Son 4 hane, banka SMS’lerini de bu karta bağlar.",
-                    "Use a short, distinctive name. Type it after the amount to log to this card: “Coffee 5 \(exampleName)”. The last 4 digits also match bank notifications to this card."
-                ))
+                Text(String(localized: "Use a short, distinctive name. Type it after the amount to log to this card: “Coffee 5 \(exampleName)”. The last 4 digits also match bank notifications to this card."))
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -590,16 +571,16 @@ struct AddCardSheet: View {
             }
             .padding(Theme.gutter)
             .background(Theme.surface)
-            .navigationTitle(L("Kart Ekle", "Add Card"))
+            .navigationTitle(String(localized: "Add Card"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.surface, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(L("Vazgeç", "Cancel")) { dismiss() }
+                    Button(String(localized: "Cancel")) { dismiss() }
                         .foregroundStyle(Theme.textSecondary)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(L("Ekle", "Add"), action: save)
+                    Button(String(localized: "Add"), action: save)
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Theme.emerald)
                         .disabled(trimmedName.count < 2)
@@ -660,13 +641,11 @@ struct AddCardSheet: View {
             withAnimation(Theme.spring) {
                 switch error {
                 case .invalidName:
-                    errorText = L("En az 2 harfli, “Kart” ya da “Nakit” dışında bir ad yaz.",
-                                  "Enter a name with at least 2 letters, other than “Card” or “Cash”.")
+                    errorText = String(localized: "Enter a name with at least 2 letters, other than “Card” or “Cash”.")
                 case .invalidLast4:
-                    errorText = L("Son 4 hane tam 4 rakam olmalı ya da boş kalmalı.",
-                                  "The last 4 digits must be exactly 4 numbers, or left empty.")
+                    errorText = String(localized: "The last 4 digits must be exactly 4 numbers, or left empty.")
                 case .duplicate:
-                    errorText = L("Bu kart zaten kayıtlı.", "This card is already saved.")
+                    errorText = String(localized: "This card is already saved.")
                 case .limitReached:
                     errorText = nil
                     focusedField = nil

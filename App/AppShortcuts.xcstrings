@@ -8,6 +8,46 @@
             "state": "translated",
             "value": "${applicationName} ile harcama ekle"
           }
+        },
+        "da": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Registrer en udgift i ${applicationName}",
+              "Tilføj en udgift i ${applicationName}",
+              "${applicationName} udgift"
+            ]
+          }
+        },
+        "de": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Ausgabe in ${applicationName} erfassen",
+              "Ausgabe zu ${applicationName} hinzufügen",
+              "${applicationName} Ausgabe"
+            ]
+          }
+        },
+        "nb": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Registrer en utgift i ${applicationName}",
+              "Legg til en utgift i ${applicationName}",
+              "${applicationName} utgift"
+            ]
+          }
+        },
+        "sv": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Registrera en utgift i ${applicationName}",
+              "Lägg till en utgift i ${applicationName}",
+              "${applicationName} utgift"
+            ]
+          }
         }
       }
     },

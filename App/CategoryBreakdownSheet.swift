@@ -92,12 +92,12 @@ struct CategoryBreakdownSheet: View {
             }
             .scrollIndicators(.hidden)
             .background(Theme.surface)
-            .navigationTitle(L("Kategori Dağılımı", "Category Breakdown"))
+            .navigationTitle(String(localized: "Category Breakdown"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.surface, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(L("Bitti", "Done")) { dismiss() }
+                    Button(String(localized: "Done")) { dismiss() }
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Theme.emerald)
                 }
@@ -136,7 +136,7 @@ struct CategoryBreakdownSheet: View {
             .rotationEffect(.degrees(-90))
 
             VStack(spacing: 4) {
-                Text(focusedSlice?.category.title ?? (isProjection ? L("Tahmini Yük", "Projected") : L("Gerçek Harcama", "Spending")))
+                Text(focusedSlice?.category.title ?? (isProjection ? String(localized: "Projected load") : String(localized: "Spending")))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(focusedSlice?.category.color ?? Theme.textSecondary)
                     .contentTransition(.interpolate)
@@ -202,7 +202,7 @@ struct CategoryBreakdownSheet: View {
             Image(systemName: "chart.pie")
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(Theme.textMuted)
-            Text(isProjection ? L("Bu ay için planlı ödeme yok", "Nothing scheduled this month") : L("Bu dönemde harcama yok", "No spending in this period"))
+            Text(isProjection ? String(localized: "Nothing scheduled this month") : String(localized: "No spending in this period"))
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
         }
@@ -210,15 +210,9 @@ struct CategoryBreakdownSheet: View {
     }
 
     private var footnote: String {
-        var text = L(
-            "Birikim / yatırım, gelir ve yabancı para birimli kayıtlar bu dağılıma dahil değildir.",
-            "Savings, income and foreign-currency entries are not included in this breakdown."
-        )
+        var text = String(localized: "Savings, income and foreign-currency entries are not included in this breakdown.")
         if isProjection {
-            text += L(
-                " Gelecek ay; kayıtlı taksitler ve abonelik tahminlerinden oluşur.",
-                " Future months are built from scheduled installments and projected subscriptions."
-            )
+            text += String(localized: " Future months are built from scheduled installments and projected subscriptions.")
         }
         return text
     }

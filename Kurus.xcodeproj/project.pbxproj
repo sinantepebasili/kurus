@@ -71,6 +71,10 @@
 			isa = PBXBuildFile;
 			fileRef = 531F8B986CB62DC66D125D00;
 		};
+		B2C3D4E5F60718293A4B5C6D /* ReminderScheduler.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A1B2C3D4E5F60718293A4B5C;
+		};
 		7CDB4EB39C9A3B6A6BE2C9A4 /* SmartInputBarView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 1F515EBF2B21EFE884C96C9B;
@@ -264,6 +268,12 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = ContentView.swift;
+			sourceTree = "<group>";
+		};
+		A1B2C3D4E5F60718293A4B5C /* ReminderScheduler.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ReminderScheduler.swift;
 			sourceTree = "<group>";
 		};
 		53D7135E4646663BBC2E10DE /* InfoPlist.xcstrings */ = {
@@ -525,6 +535,7 @@
 			children = (
 				EB07A5392913A635EB512E4B,
 				531F8B986CB62DC66D125D00,
+				A1B2C3D4E5F60718293A4B5C,
 				B41FA47D167F6B95924A8845,
 				1F515EBF2B21EFE884C96C9B,
 				69858B467D368B7455633CB4,
@@ -608,6 +619,10 @@
 			knownRegions = (
 				en,
 				tr,
+				nb,
+				sv,
+				da,
+				de,
 				Base,
 			);
 			mainGroup = 518DA81DB9B99529C0C0AEBE;
@@ -670,6 +685,7 @@
 			files = (
 				4C47DD577083B35EF39448EF,
 				7AA892D204AA9B58CD1FAEB6,
+				B2C3D4E5F60718293A4B5C6D,
 				D66E5CF5BCBBF210A65744FE,
 				7CDB4EB39C9A3B6A6BE2C9A4,
 				D0B3D92509751094E64CAA59,

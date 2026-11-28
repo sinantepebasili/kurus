@@ -14,6 +14,30 @@
             "state": "translated",
             "value": "Cent"
           }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cent"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cent"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cent"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cent"
+          }
         }
       },
       "extractionState": "manual"

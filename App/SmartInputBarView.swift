@@ -68,7 +68,7 @@ struct SmartInputBarView: View {
                         .contentTransition(.symbolEffect(.replace))
 
                     TextField(text: $text, prompt: Text(currentHint).foregroundStyle(Theme.textMuted)) {
-                        Text(L("Harcama", "Expense"))
+                        Text(String(localized: "Expense"))
                     }
                     .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(Theme.textPrimary)
@@ -94,7 +94,7 @@ struct SmartInputBarView: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(L("Temizle", "Clear"))
+                        .accessibilityLabel(String(localized: "Clear"))
                         .transition(.opacity)
                     }
                 }
@@ -118,7 +118,7 @@ struct SmartInputBarView: View {
                 .buttonStyle(.plain)
                 // Tutarsız metinde de basılabilir: sessizce başarısız olmak yerine yapıcı uyarı gösterilir
                 .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .accessibilityLabel(L("Kaydet", "Save"))
+                .accessibilityLabel(String(localized: "Save"))
             }
             .padding(.horizontal, Theme.gutter)
             .padding(.top, 10)
@@ -173,7 +173,7 @@ struct SmartInputBarView: View {
     }
 
     private func showAmountHint() {
-        let message = L("Tutar eklemeyi unuttunuz (Örn: Kahve 85)", "Please include an amount (e.g., Coffee 5)")
+        let message = String(localized: "Please include an amount (e.g., Coffee 5)")
         hintTask?.cancel()
         withAnimation(Theme.spring) { amountHint = message }
         AccessibilityNotification.Announcement(message).post()
@@ -231,12 +231,12 @@ struct LiveParsePill: View {
             if parsed.installmentCount > 1 {
                 ParseTag(
                     symbol: locked == .installments ? "lock.fill" : "square.stack.3d.up.fill",
-                    text: L("\(parsed.installmentCount) taksit", "\(parsed.installmentCount)x") + (locked == .installments ? " · Pro" : ""),
+                    text: String(localized: "\(parsed.installmentCount)x") + (locked == .installments ? " · Pro" : ""),
                     tint: Theme.amber
                 )
             }
             if parsed.dayOffset == -1 {
-                ParseTag(symbol: "calendar", text: compact ? nil : L("Dün", "Yesterday"), tint: Theme.textSecondary)
+                ParseTag(symbol: "calendar", text: compact ? nil : String(localized: "Yesterday"), tint: Theme.textSecondary)
             }
             if let card = compact ? parsed.compactCardLabel : parsed.cardLabel {
                 ParseTag(
@@ -247,7 +247,7 @@ struct LiveParsePill: View {
             }
             // Abonelik kategorisi zaten "repeat" simgesiyle görünür; ikinci döngü simgesi gösterilmez.
             if parsed.isRecurring && parsed.category != .subscription {
-                ParseTag(symbol: "repeat", text: compact ? nil : (parsed.isIncome ? L("Aylık", "Monthly") : L("Abonelik", "Subscription")), tint: Theme.violet)
+                ParseTag(symbol: "repeat", text: compact ? nil : (parsed.isIncome ? String(localized: "Monthly") : String(localized: "Subscription")), tint: Theme.violet)
             }
         }
     }
@@ -258,10 +258,7 @@ struct LiveParsePill: View {
             if let amount = parsed.amount, amount > 0 {
                 if parsed.installmentCount > 1, let per = parsed.perInstallment {
                     AmountText(amount: per, size: 17, weight: .bold, currency: parsed.currencyCode)
-                    Text(L(
-                        "1/\(parsed.installmentCount) · toplam \(CurrencyFormat.string(amount, fraction: false, currency: parsed.currencyCode))",
-                        "1/\(parsed.installmentCount) · total \(CurrencyFormat.string(amount, fraction: false, currency: parsed.currencyCode))"
-                    ))
+                    Text(String(localized: "1/\(parsed.installmentCount) · total \(CurrencyFormat.string(amount, fraction: false, currency: parsed.currencyCode))"))
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(Theme.textSecondary)
                         .monospacedDigit()
@@ -278,7 +275,7 @@ struct LiveParsePill: View {
                     )
                 }
             } else {
-                Text(L("tutar?", "amount?"))
+                Text(String(localized: "amount?"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.amber)
             }

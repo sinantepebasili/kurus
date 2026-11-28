@@ -134,22 +134,52 @@ final class SharedExpenseStore {
         }
     }
 
-    /// Kategoriyi değiştirir. Abonelik seçilen gider tekrarlayan olur (Yaklaşanlar'a ve gelecek aya
-    /// yansır); Abonelik'ten başka kategoriye geçen gider tekrarlayan olmaktan çıkar.
-    /// Taksitler zaten her ay ayrı kayıt olduğundan tekrarlayan yapılmaz.
+    /// Kayıtlı bir harcamayı `edited.id` ile bulup günceller.
+    /// • Taksit grubunda yalnızca başlık, kategori, not, marka, kart ve para birimi grubun tüm kayıtlarına
+    ///   uygulanır; tutar, tarih ve tekrar değişiklikleri yok sayılır.
+    /// • Diğer kayıtlar bütünüyle değiştirilir. `id`, `isDemo` ve `installment` hiçbir durumda değişmez.
+    func update(_ edited: Expense) {
+        commit { s in
+            guard let stored = s.expenses.first(where: { $0.id == edited.id }) else { return }
+            if let group = stored.installment?.groupID {
+                for index in s.expenses.indices where s.expenses[index].installment?.groupID == group {
+                    s.expenses[index].title = edited.title
+                    s.expenses[index].category = edited.category
+                    s.expenses[index].note = edited.note
+                    s.expenses[index].brandID = edited.brandID
+                    s.expenses[index].cardID = edited.cardID
+                    s.expenses[index].currencyCode = edited.currencyCode
+                }
+                return
+            }
+            guard let index = s.expenses.firstIndex(where: { $0.id == edited.id }) else { return }
+            var next = edited
+            next.id = stored.id
+            next.isDemo = stored.isDemo
+            next.installment = stored.installment
+            if next.recurrenceInterval != nil { next.isRecurring = true }
+            if !next.isRecurring {
+                next.recurrenceInterval = nil
+                next.reminderDaysBefore = nil
+            }
+            s.expenses[index] = next
+        }
+    }
+
+    /// Kategoriyi değiştirir. Tekrar bilgisi kategoriden bağımsızdır ve kategori değişince korunur;
+    /// tek istisna: Abonelik'e geçen, tekrarlamayan ve taksitsiz gider aylık tekrarlayan olur
+    /// (Yaklaşanlar'a ve gelecek aya yansır). Taksitler zaten her ay ayrı kayıt olduğundan tekrarlayan yapılmaz.
     func setCategory(_ category: ExpenseCategory, for expense: Expense) {
         commit { s in
             for index in s.expenses.indices {
                 let item = s.expenses[index]
                 let sameGroup = expense.installment != nil && item.installment?.groupID == expense.installment?.groupID
                 if item.id == expense.id || sameGroup {
-                    let previous = item.category
                     s.expenses[index].category = category
                     guard item.installment == nil else { continue }
-                    if category == .subscription {
+                    if category == .subscription, !item.isRecurring {
                         s.expenses[index].isRecurring = true
-                    } else if previous == .subscription {
-                        s.expenses[index].isRecurring = false
+                        s.expenses[index].recurrenceInterval = .monthly
                     }
                 }
             }
@@ -379,7 +409,8 @@ final class SharedExpenseStore {
                 isRecurring: parsed.isRecurring,
                 isDemo: isDemo,
                 note: parsed.rawText,
-                currencyCode: parsed.currencyCode
+                currencyCode: parsed.currencyCode,
+                recurrenceInterval: parsed.isRecurring ? (parsed.recurrenceInterval ?? .monthly) : nil
             )
         }
     }

@@ -23,7 +23,8 @@ struct ContentView: View {
 
     @State private var showGuide = false
     @State private var showSettings = false
-    @State private var categoryTarget: Expense?
+    @State private var editTarget: Expense?
+    @State private var reminderTask: Task<Void, Never>?
     /// Pro kilidine takılan özellik → PaywallView (ilgili satır vurgulu)
     @State private var paywallFeature: ProFeature?
 
@@ -105,16 +106,31 @@ struct ContentView: View {
                                 // Tahmini kayıtlar kalıcı değildir; düzenlenemez.
                                 guard !isProjected else { return }
                                 Haptics.selection()
-                                categoryTarget = expense
+                                editTarget = expense
                             }
                         )
                         .plainRow(EdgeInsets(top: 3, leading: Theme.gutter, bottom: 3, trailing: Theme.gutter))
+                        .onTapGesture {
+                            guard !isProjected else { return }
+                            Haptics.selection()
+                            editTarget = expense
+                        }
+                        .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                            if !isProjected {
+                                Button {
+                                    editTarget = expense
+                                } label: {
+                                    Label(String(localized: "Edit"), systemImage: "pencil")
+                                }
+                                .tint(Theme.ocean)
+                            }
+                        }
                         .swipeActions(edge: .trailing, allowsFullSwipe: !isProjected) {
                             if !isProjected {
                                 Button(role: .destructive) {
                                     delete(expense)
                                 } label: {
-                                    Label(L("Sil", "Delete"), systemImage: "trash.fill")
+                                    Label(String(localized: "Delete"), systemImage: "trash.fill")
                                 }
                                 .tint(Theme.coral)
                             }
@@ -172,20 +188,20 @@ struct ContentView: View {
                 .environment(storeManager)
                 .environment(store)
         }
-        .sheet(item: $categoryTarget) { expense in
-            CategoryPickerSheet(expense: expense) { category in
-                withAnimation(Theme.spring) { store.setCategory(category, for: expense) }
-                Haptics.success()
-                categoryTarget = nil
-            }
+        .sheet(item: $editTarget) { expense in
+            EditExpenseSheet(expense: expense)
+                .environment(store)
         }
         .onAppear(perform: startDemoIfNeeded)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 store.reloadFromDisk()
                 Task { await storeManager.refreshEntitlements() }
+                refreshReminders()
             }
         }
+        // Ekleme, düzenleme, silme ve geri alma hep bu diziyi değiştirir; bayat bildirim kalmaz.
+        .onChange(of: store.expenses) { _, _ in refreshReminders() }
         .onChange(of: inputFocused) { _, focused in
             // Kullanıcı demo sürerken yazmaya başlarsa demo anında çekilir.
             if focused && isDemoTyping { stopDemoTyping() }
@@ -214,13 +230,13 @@ struct ContentView: View {
                     .circleIcon()
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isPrivate ? L("Tutarları göster", "Show amounts") : L("Tutarları gizle", "Hide amounts"))
+            .accessibilityLabel(isPrivate ? String(localized: "Show amounts") : String(localized: "Hide amounts"))
 
             Menu {
                 Button {
                     showSettings = true
                 } label: {
-                    Label(L("Ayarlar & Abonelik", "Settings & Subscription"), systemImage: "gearshape")
+                    Label(String(localized: "Settings & Subscription"), systemImage: "gearshape")
                 }
 
                 if !storeManager.isPro {
@@ -235,7 +251,7 @@ struct ContentView: View {
                 Button {
                     showGuide = true
                 } label: {
-                    Label(L("Banka SMS Otomasyonu Rehberi", "Auto-Capture Guide (Apple Pay & SMS)"), systemImage: "text.bubble")
+                    Label(String(localized: "Auto-Capture Guide (Apple Pay & SMS)"), systemImage: "text.bubble")
                 }
 
                 Divider()
@@ -250,11 +266,11 @@ struct ContentView: View {
                                 Ledger.inMonth(store.expenses, of: selectedMonth),
                                 manual: store.monthlyBudget
                             ),
-                            fileName: "\(ExportManager.fileStem(for: selectedMonth))-\(L("Ekstre", "Statement")).pdf"
+                            fileName: "\(ExportManager.fileStem(for: selectedMonth))-\(String(localized: "Statement")).pdf"
                         ),
-                        preview: SharePreview(L("\(AppLanguage.brandName) Ekstresi", "\(AppLanguage.brandName) Statement"), image: Image(systemName: "doc.richtext"))
+                        preview: SharePreview(String(localized: "\(AppLanguage.brandName) Statement"), image: Image(systemName: "doc.richtext"))
                     ) {
-                        Label(L("Ekstre Oluştur (PDF)", "Create Statement (PDF)"), systemImage: "doc.richtext")
+                        Label(String(localized: "Create Statement (PDF)"), systemImage: "doc.richtext")
                     }
 
                     ShareLink(
@@ -263,21 +279,21 @@ struct ContentView: View {
                             cards: store.cards,
                             fileName: "\(ExportManager.fileStem()).csv"
                         ),
-                        preview: SharePreview(L("\(AppLanguage.brandName) Harcamaları", "\(AppLanguage.brandName) Expenses"), image: Image(systemName: "tablecells"))
+                        preview: SharePreview(String(localized: "\(AppLanguage.brandName) Expenses"), image: Image(systemName: "tablecells"))
                     ) {
-                        Label(L("Excel / CSV Paylaş", "Share Excel / CSV"), systemImage: "tablecells")
+                        Label(String(localized: "Share Excel / CSV"), systemImage: "tablecells")
                     }
                 } else {
                     // Ücretsiz planda dışa aktarma Pro sayfasını açar
                     Button {
                         paywallFeature = .export
                     } label: {
-                        Label(L("Ekstre Oluştur (PDF)", "Create Statement (PDF)"), systemImage: "lock.fill")
+                        Label(String(localized: "Create Statement (PDF)"), systemImage: "lock.fill")
                     }
                     Button {
                         paywallFeature = .export
                     } label: {
-                        Label(L("Excel / CSV Paylaş", "Share Excel / CSV"), systemImage: "lock.fill")
+                        Label(String(localized: "Share Excel / CSV"), systemImage: "lock.fill")
                     }
                 }
             } label: {
@@ -285,7 +301,7 @@ struct ContentView: View {
                     .circleIcon()
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(L("Menü", "Menu"))
+            .accessibilityLabel(String(localized: "Menu"))
         }
     }
 
@@ -300,10 +316,10 @@ struct ContentView: View {
                     .frame(width: 34, height: 34)
                     .background(Theme.amber.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(L("\(AppLanguage.brandName) böyle çalışır", "This is how \(AppLanguage.brandName) works"))
+                    Text(String(localized: "This is how \(AppLanguage.brandName) works"))
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary)
-                    Text(L("Yaz ve Gönder’e bas. Marka, kart, abonelik ve taksit kendiliğinden anlaşılır.", "Type and hit Send. Brands, cards, subscriptions and installments are understood automatically."))
+                    Text(String(localized: "Type and hit Send. Brands, cards, subscriptions and installments are understood automatically."))
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -313,7 +329,7 @@ struct ContentView: View {
             Button(action: clearAndStart) {
                 HStack(spacing: 6) {
                     Image(systemName: "sparkles")
-                    Text(L("Temizle ve Başla", "Clear & Start"))
+                    Text(String(localized: "Clear & Start"))
                 }
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.background)
@@ -348,17 +364,17 @@ struct ContentView: View {
 
     private var emptyTitle: String {
         let name = KurusDate.monthName(selectedMonth)
-        if Ledger.isFutureMonth(selectedMonth) { return L("\(name) için planlı ödeme yok", "No scheduled payments for \(name)") }
-        if !Ledger.isCurrentMonth(selectedMonth) { return L("\(name) ayında kayıt yok", "Nothing logged in \(name)") }
+        if Ledger.isFutureMonth(selectedMonth) { return String(localized: "No scheduled payments for \(name)") }
+        if !Ledger.isCurrentMonth(selectedMonth) { return String(localized: "Nothing logged in \(name)") }
         return filter == .all
-            ? L("Bu ay henüz harcama yok", "No expenses this month yet")
-            : L("Bu havuzda bu ay harcama yok", "Nothing on this card this month")
+            ? String(localized: "No expenses this month yet")
+            : String(localized: "Nothing on this card this month")
     }
 
     private var emptySubtitle: String {
-        if Ledger.isFutureMonth(selectedMonth) { return L("Taksitler ve abonelikler burada kendiliğinden belirir.", "Installments and subscriptions appear here automatically.") }
-        if !Ledger.isCurrentMonth(selectedMonth) { return L("Bugüne dönmek için ay başlığına dokun.", "Tap the month title to jump back to today.") }
-        return L("Aşağıya “Kahve 145” ya da “+Maaş 65000” yazıp Return’e bas.", "Type “Coffee 5” or “+Salary 5000” below and hit Return.")
+        if Ledger.isFutureMonth(selectedMonth) { return String(localized: "Installments and subscriptions appear here automatically.") }
+        if !Ledger.isCurrentMonth(selectedMonth) { return String(localized: "Tap the month title to jump back to today.") }
+        return String(localized: "Type “Coffee 5” or “+Salary 5000” below and hit Return.")
     }
 
     private func dayHeader(_ group: DayGroup) -> some View {
@@ -425,7 +441,7 @@ struct ContentView: View {
             Haptics.success()
             // "Kaydedildi • Geri Al" — her kayıt tek dokunuşla geri alınabilir (Heuristic #3)
             showToast(UndoToastState(kind: .saved, title: first.title, removed: created))
-            AccessibilityNotification.Announcement(L("\(first.title) kaydedildi", "\(first.title) saved")).post()
+            AccessibilityNotification.Announcement(String(localized: "\(first.title) saved")).post()
             // Hızlı art arda giriş için klavye açık kalır.
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(60))
@@ -458,6 +474,16 @@ struct ContentView: View {
             }
         }
         Haptics.success()
+    }
+
+    /// Hatırlatma isteklerini sırayla (çakışmadan) güncel veriye göre yeniden kurar.
+    private func refreshReminders() {
+        let previous = reminderTask
+        let snapshot = store.snapshot
+        reminderTask = Task { @MainActor in
+            await previous?.value
+            await ReminderScheduler.reschedule(for: snapshot)
+        }
     }
 
     private func showToast(_ state: UndoToastState) {
@@ -579,7 +605,7 @@ struct ExpenseRowView: View {
                     }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(L("Kategori: \(expense.category.title). Değiştirmek için dokun", "Category: \(expense.category.title). Tap to change"))
+            .accessibilityLabel(String(localized: "Edit \(expense.title)"))
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
@@ -599,7 +625,7 @@ struct ExpenseRowView: View {
                             .fixedSize()
                     }
                     if isProjected {
-                        Text(L("Tahmini", "Projected"))
+                        Text(String(localized: "Projected"))
                             .font(.system(size: 10.5, weight: .semibold))
                             .foregroundStyle(Theme.ocean)
                             .padding(.horizontal, 6)
@@ -608,7 +634,7 @@ struct ExpenseRowView: View {
                             .fixedSize()
                     }
                     if expense.isDemo {
-                        Text(L("Örnek", "Sample"))
+                        Text(String(localized: "Sample"))
                             .font(.system(size: 10.5, weight: .semibold))
                             .foregroundStyle(Theme.textSecondary)
                             .padding(.horizontal, 6)
@@ -638,7 +664,7 @@ struct ExpenseRowView: View {
                     currency: expense.currencyCode
                 )
                 if let installment = expense.installment {
-                    Text(L("toplam", "total") + " " + CurrencyFormat.string(installment.total, fraction: false, currency: expense.currencyCode))
+                    Text(String(localized: "total") + " " + CurrencyFormat.string(installment.total, fraction: false, currency: expense.currencyCode))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(Theme.textMuted)
                         .monospacedDigit()
@@ -678,69 +704,218 @@ struct ExpenseRowView: View {
     }
 }
 
-// MARK: - Kategori seçici
+// MARK: - Harcama düzenleme
 
-struct CategoryPickerSheet: View {
+struct EditExpenseSheet: View {
+    private enum Repeat: Hashable { case never, monthly, yearly }
+
     let expense: Expense
-    var onPick: (ExpenseCategory) -> Void
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
+    @Environment(SharedExpenseStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+
+    @State private var title: String
+    @State private var amountText: String
+    @State private var date: Date
+    @State private var category: ExpenseCategory
+    @State private var cardID: String?
+    @State private var note: String
+    @State private var repeatChoice: Repeat
+    @State private var reminderOn: Bool
+    @State private var reminderDays: Int
+    @State private var notificationsDenied = false
+
+    init(expense: Expense) {
+        self.expense = expense
+        _title = State(initialValue: expense.title)
+        _amountText = State(initialValue: expense.amount.formatted(
+            .number.grouping(.never).precision(.fractionLength(0...2)).locale(.current)
+        ))
+        _date = State(initialValue: expense.date)
+        _category = State(initialValue: expense.category)
+        _cardID = State(initialValue: expense.cardID)
+        _note = State(initialValue: expense.note ?? "")
+        switch expense.effectiveInterval {
+        case .monthly: _repeatChoice = State(initialValue: .monthly)
+        case .yearly: _repeatChoice = State(initialValue: .yearly)
+        case nil: _repeatChoice = State(initialValue: .never)
+        }
+        _reminderOn = State(initialValue: expense.reminderDaysBefore != nil)
+        _reminderDays = State(initialValue: expense.reminderDaysBefore ?? 1)
+    }
+
+    private var isInstallment: Bool { expense.installment != nil }
+
+    /// "12,50", "12.50", "1.250,75" ve "1,250.75" biçimlerini cihazın ondalık ayracına çevirip okur.
+    private var parsedAmount: Decimal? {
+        let mark = Locale.current.decimalSeparator ?? "."
+        var text = amountText.filter { !$0.isWhitespace }
+        guard !text.isEmpty else { return nil }
+        if let lastMark = text.lastIndex(where: { $0 == "," || $0 == "." }) {
+            let tail = text[text.index(after: lastMark)...]
+            let head = text[..<lastMark].filter { $0 != "," && $0 != "." }
+            text = head + mark + tail
+        }
+        return Decimal(string: text, locale: .current)
+    }
+
+    private var canSave: Bool {
+        !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (parsedAmount ?? 0) > 0
+    }
+
+    private var edited: Expense {
+        var e = expense
+        e.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        e.category = category
+        e.cardID = cardID
+        let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        e.note = trimmedNote.isEmpty ? nil : trimmedNote
+        guard !isInstallment else { return e }
+        e.amount = parsedAmount ?? expense.amount
+        e.date = date
+        switch repeatChoice {
+        case .never:
+            e.isRecurring = false
+            e.recurrenceInterval = nil
+            e.reminderDaysBefore = nil
+        case .monthly, .yearly:
+            e.isRecurring = true
+            e.recurrenceInterval = repeatChoice == .yearly ? .yearly : .monthly
+            e.reminderDaysBefore = reminderOn ? reminderDays : nil
+        }
+        return e
+    }
+
+    private var dateFooter: String? {
+        if isInstallment { return String(localized: "Installments can't change amount or date.") }
+        guard repeatChoice != .never, let next = Ledger.nextRenewal(of: edited, after: .now) else { return nil }
+        return String(localized: "Next: \(next.formatted(date: .abbreviated, time: .omitted))")
+    }
+
+    private var reminderLabel: String {
+        reminderDays == 0
+            ? String(localized: "Same day")
+            : String(localized: "\(reminderDays) days before")
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 12) {
-                ExpenseBadge(brand: expense.brand, category: expense.category, size: 40)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(expense.title)
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Theme.textPrimary)
-                        .lineLimit(1)
-                    Text(L("Kategori seç", "Choose a category"))
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.textSecondary)
-                }
-            }
-
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(ExpenseCategory.allCases) { category in
-                    let selected = category == expense.category
-                    Button {
-                        onPick(category)
-                    } label: {
-                        VStack(spacing: 6) {
-                            Image(systemName: category.symbol)
-                                .font(.system(size: 17, weight: .semibold))
-                                .foregroundStyle(category.color)
-                                .frame(width: 42, height: 42)
-                                .background(category.color.opacity(0.14), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                            Text(category.title)
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(selected ? Theme.textPrimary : Theme.textSecondary)
-                                .multilineTextAlignment(.center)
-                                .lineLimit(2)
-                                .minimumScaleFactor(0.75)
-                                .frame(height: 28, alignment: .top)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(selected ? Theme.elevated : Color.clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .strokeBorder(selected ? Theme.hairline : Color.clear, lineWidth: 1)
-                        )
+        NavigationStack {
+            Form {
+                Section {
+                    TextField(String(localized: "Title"), text: $title)
+                        .accessibilityLabel(String(localized: "Title"))
+                    LabeledContent(String(localized: "Amount")) {
+                        TextField(String(localized: "Amount"), text: $amountText)
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                            .accessibilityLabel(String(localized: "Amount"))
                     }
-                    .buttonStyle(.plain)
+                    .disabled(isInstallment)
+                    DatePicker(
+                        repeatChoice == .never ? String(localized: "Payment date") : String(localized: "Renewal date"),
+                        selection: $date,
+                        displayedComponents: .date
+                    )
+                    .disabled(isInstallment)
+                } footer: {
+                    if let dateFooter { Text(dateFooter) }
+                }
+                .listRowBackground(Theme.elevated)
+
+                Section {
+                    Picker(String(localized: "Category"), selection: $category) {
+                        ForEach(ExpenseCategory.allCases) { item in
+                            Label(item.title, systemImage: item.symbol).tag(item)
+                        }
+                    }
+                    Picker(String(localized: "Card"), selection: $cardID) {
+                        Text(PaymentCard.cashTitle).tag(String?.none)
+                        ForEach(store.cards) { card in
+                            Text(card.pillTitle).tag(String?.some(card.id))
+                        }
+                    }
+                    TextField(String(localized: "Note"), text: $note, axis: .vertical)
+                        .accessibilityLabel(String(localized: "Note"))
+                }
+                .listRowBackground(Theme.elevated)
+
+                Section {
+                    Picker(String(localized: "Repeat"), selection: $repeatChoice) {
+                        Text(String(localized: "Never")).tag(Repeat.never)
+                        Text(String(localized: "Monthly")).tag(Repeat.monthly)
+                        Text(String(localized: "Yearly")).tag(Repeat.yearly)
+                    }
+                    .pickerStyle(.segmented)
+                    .disabled(isInstallment)
+                    .accessibilityLabel(String(localized: "Repeat"))
+
+                    if repeatChoice != .never && !isInstallment {
+                        Toggle(String(localized: "Reminder"), isOn: $reminderOn)
+                            .tint(Theme.emerald)
+                        if reminderOn {
+                            Stepper(value: $reminderDays, in: 0...14) {
+                                Text(reminderLabel)
+                            }
+                            .accessibilityLabel(String(localized: "Reminder"))
+                            .accessibilityValue(reminderLabel)
+                        }
+                        if notificationsDenied {
+                            Text(String(localized: "Notifications are off for this app"))
+                                .font(.footnote)
+                                .foregroundStyle(Theme.textSecondary)
+                            Button(String(localized: "Open Settings")) {
+                                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                            }
+                        }
+                    }
+                } header: {
+                    Text(String(localized: "Repeat"))
+                } footer: {
+                    if isInstallment { Text(String(localized: "Installments can't change amount or date.")) }
+                }
+                .listRowBackground(Theme.elevated)
+            }
+            .scrollContentBackground(.hidden)
+            .background(Theme.surface)
+            .navigationTitle(String(localized: "Edit Expense"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "Cancel")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(String(localized: "Save"), action: save)
+                        .fontWeight(.semibold)
+                        .disabled(!canSave)
                 }
             }
-
-            Spacer(minLength: 0)
+            .onChange(of: reminderOn) { _, isOn in
+                guard isOn else { return }
+                Task {
+                    if await ReminderScheduler.requestAuthorization() {
+                        notificationsDenied = false
+                    } else {
+                        reminderOn = false
+                        notificationsDenied = true
+                    }
+                }
+            }
+            .onChange(of: repeatChoice) { _, choice in
+                if choice == .never { reminderOn = false }
+            }
         }
-        .padding(Theme.gutter)
-        .padding(.top, 8)
-        .presentationDetents([.height(580), .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surface)
-        .presentationCornerRadius(28)
+    }
+
+    private func save() {
+        guard canSave else { return }
+        // Hatırlatmalar ContentView'daki `store.expenses` gözlemiyle yeniden kurulur.
+        store.update(edited)
+        Haptics.success()
+        dismiss()
     }
 }
 
@@ -766,7 +941,7 @@ struct UndoToast: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(state.kind == .saved ? Theme.emerald : Theme.coral)
                 .accessibilityHidden(true)
-            Text(state.kind == .saved ? L("Kaydedildi", "Saved") : L("Silindi", "Deleted"))
+            Text(state.kind == .saved ? String(localized: "Saved") : String(localized: "Deleted"))
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
             Text("• \(state.title)")
@@ -776,7 +951,7 @@ struct UndoToast: View {
                 .minimumScaleFactor(0.75)
             Spacer(minLength: 8)
             Button(action: onUndo) {
-                Text(L("Geri Al", "Undo"))
+                Text(String(localized: "Undo"))
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Theme.emerald)
                     .padding(.horizontal, 6)

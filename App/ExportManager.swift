@@ -39,7 +39,7 @@ struct PDFExport: Transferable, Sendable {
 
 enum ExportError: LocalizedError {
     case renderFailed
-    var errorDescription: String? { L("Ekstre oluşturulamadı.", "Couldn’t create the statement.") }
+    var errorDescription: String? { String(localized: "Couldn’t create the statement.") }
 }
 
 // MARK: - Üretici
@@ -60,9 +60,12 @@ enum ExportManager {
         // Kimlik çakışması olsa bile (eski veri) çökmesin: ilk kart kazanır
         let cardNames = Dictionary(export.cards.map { ($0.id, $0.pillTitle) }, uniquingKeysWith: { first, _ in first })
         let separator = CurrencyFormat.style().decimal == "," ? ";" : ","
-        let header = AppLanguage.isTurkish
-            ? ["Tarih", "Saat", "Açıklama", "Kategori", "Tutar", "Para Birimi", "Kart", "Taksit", "Tekrarlayan", "Not"]
-            : ["Date", "Time", "Description", "Category", "Amount", "Currency", "Card", "Installment", "Recurring", "Note"]
+        let header = [
+            String(localized: "Date"), String(localized: "Time"), String(localized: "Description"),
+            String(localized: "Category"), String(localized: "Amount"), String(localized: "Currency"),
+            String(localized: "Card"), String(localized: "Installment"), String(localized: "Recurring"),
+            String(localized: "Note"),
+        ]
         var lines = [header.joined(separator: separator)]
 
         for e in export.expenses.sorted(by: { $0.date < $1.date }) {
@@ -75,7 +78,7 @@ enum ExportManager {
                 e.currencyCode ?? Money.homeCurrency,
                 e.cardID.flatMap { cardNames[$0] } ?? PaymentCard.cashTitle,
                 e.installment?.label ?? "",
-                e.isRecurring ? L("Evet", "Yes") : L("Hayır", "No"),
+                e.isRecurring ? String(localized: "Yes") : String(localized: "No"),
                 e.note ?? "",
             ].map { csvField($0, separator: separator) }
             lines.append(row.joined(separator: separator))
@@ -154,12 +157,12 @@ struct StatementPDFView: View {
                     Text(AppLanguage.brandName)
                         .font(.system(size: 26, weight: .bold))
                         .foregroundStyle(ink)
-                    Text(L("Hesap Ekstresi · \(KurusDate.monthYear(month))", "Statement · \(KurusDate.monthYear(month))"))
+                    Text(String(localized: "Statement · \(KurusDate.monthYear(month))"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(sub)
                 }
                 Spacer()
-                Text(L("Oluşturma: \(KurusDate.numeric(.now))", "Created: \(KurusDate.numeric(.now))"))
+                Text(String(localized: "Created: \(KurusDate.numeric(.now))"))
                     .font(.system(size: 9, weight: .medium))
                     .foregroundStyle(sub)
                     .monospacedDigit()
@@ -169,9 +172,9 @@ struct StatementPDFView: View {
 
             // Özet
             HStack(spacing: 10) {
-                stat(L("Gerçek Harcama", "Spending"), spend, tint: ink)
-                stat(L("Birikim / Yatırım", "Savings / Investing"), saved, tint: Theme.violet)
-                stat(L("Bütçe", "Budget") + " · " + Percent.string(usage), budget, tint: sub)
+                stat(String(localized: "Spending"), spend, tint: ink)
+                stat(String(localized: "Savings / Investing"), saved, tint: Theme.violet)
+                stat(String(localized: "Budget") + " · " + Percent.string(usage), budget, tint: sub)
             }
 
             // Kategori dağılımı
@@ -188,7 +191,7 @@ struct StatementPDFView: View {
             .padding(.top, 22)
 
             if rows.count > visible.count {
-                Text(L("+ \(rows.count - visible.count) harcama daha · tam liste CSV dışa aktarımında", "+ \(rows.count - visible.count) more · full list in the CSV export"))
+                Text(String(localized: "+ \(rows.count - visible.count) more · full list in the CSV export"))
                     .font(.system(size: 9, weight: .medium))
                     .foregroundStyle(sub)
                     .padding(.top, 8)
@@ -198,7 +201,7 @@ struct StatementPDFView: View {
 
             Rectangle().fill(rule).frame(height: 1).padding(.bottom, 10)
             HStack {
-                Text(L("Bu ekstre cihazınızda oluşturuldu. Hiçbir veri bir sunucuya gönderilmedi.", "This statement was created on your device. No data was sent to any server."))
+                Text(String(localized: "This statement was created on your device. No data was sent to any server."))
                 Spacer()
                 Text(AppLanguage.brandSlug.lowercased())
             }
@@ -232,7 +235,7 @@ struct StatementPDFView: View {
             .prefix(4)
 
         return VStack(alignment: .leading, spacing: 7) {
-            Text(L("KATEGORİLER", "CATEGORIES"))
+            Text(String(localized: "CATEGORIES"))
                 .font(.system(size: 8, weight: .semibold))
                 .tracking(0.6)
                 .foregroundStyle(sub)
@@ -242,6 +245,8 @@ struct StatementPDFView: View {
                     Circle().fill(item.category.color).frame(width: 6, height: 6)
                     Text(item.category.title)
                         .font(.system(size: 10, weight: .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .foregroundStyle(ink)
                         .frame(width: 70, alignment: .leading)
                     Capsule()
@@ -261,11 +266,11 @@ struct StatementPDFView: View {
 
     private var tableHeader: some View {
         HStack(spacing: 8) {
-            Text(L("TARİH", "DATE")).frame(width: 52, alignment: .leading)
-            Text(L("AÇIKLAMA", "DESCRIPTION")).frame(maxWidth: .infinity, alignment: .leading)
-            Text(L("KATEGORİ", "CATEGORY")).frame(width: 70, alignment: .leading)
-            Text(L("KART", "CARD")).frame(width: 84, alignment: .leading)
-            Text(L("TUTAR", "AMOUNT")).frame(width: 80, alignment: .trailing)
+            Text(String(localized: "DATE")).frame(width: 52, alignment: .leading)
+            Text(String(localized: "DESCRIPTION")).frame(maxWidth: .infinity, alignment: .leading)
+            Text(String(localized: "CATEGORY")).frame(width: 70, alignment: .leading)
+            Text(String(localized: "CARD")).frame(width: 84, alignment: .leading)
+            Text(String(localized: "AMOUNT")).frame(width: 80, alignment: .trailing)
         }
         .font(.system(size: 8, weight: .semibold))
         .tracking(0.5)
@@ -294,7 +299,7 @@ struct StatementPDFView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(e.category.title).frame(width: 70, alignment: .leading).foregroundStyle(sub)
+            Text(e.category.title).lineLimit(1).minimumScaleFactor(0.7).frame(width: 70, alignment: .leading).foregroundStyle(sub)
             Text(card?.pillTitle ?? PaymentCard.cashShortTitle)
                 .lineLimit(1)
                 .frame(width: 84, alignment: .leading)

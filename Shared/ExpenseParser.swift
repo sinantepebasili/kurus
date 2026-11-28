@@ -1,6 +1,8 @@
 //
 //  ExpenseParser.swift
-//  Kuruş / Cent — Çift dilli (TR + EN) doğal dil, taksit, dikte ve SMS / Apple Pay motoru
+//  Kuruş / Cent — Çok dilli (TR + EN; NB / SV / DA / DE yazılı giriş) doğal dil, taksit, dikte ve
+//  SMS / Apple Pay motoru. Dikteyle yazıya dökülmüş sayı kelimeleri yalnızca TR ve EN'de okunur
+//  (iOS diktesi diğer dillerde tutarları zaten rakamla yazar).
 //
 //  Hedefler: App + Widget Extension
 //
@@ -16,6 +18,9 @@
 //                                          → Migros · ₺642,50 · Bonus ••4532 · Market
 //   "Card ending in 4532 at Whole Foods for $84.50"
 //                                          → Whole Foods · $84.50 · ••4532 · Groceries
+//   "Lunsj 150 kr i går" / "Lunch 120 igår" / "Mittagessen 12 € gestern" → dünün tarihiyle
+//   "Kortkjøp 642,50 kr hos KIWI med kort som slutter på 4532" → Kiwi · 642,50 kr · ••4532
+//   "Rema 1000 450" → 450 (marka adındaki "1000" tutar sayılmaz) · "1 250,50 kr" → 1250,50
 //
 //  Kart / banka kuralı: banka ya da kart adı yalnızca TUTARDAN SONRA yazılınca karttır.
 //   "Yemek 300 bonus" → Bonus kartı · "Bonus 200" → başlık "Bonus", kart yok
@@ -48,6 +53,7 @@ struct ParsedExpense: Equatable, Sendable {
     var userCardName: String?
     var isCash: Bool = false
     var isRecurring: Bool = false
+    var recurrenceInterval: RecurrenceInterval? = nil
     var isFromSMS: Bool = false
 
     var isValid: Bool { (amount ?? 0) > 0 }
@@ -62,11 +68,11 @@ struct ParsedExpense: Equatable, Sendable {
     }
 
     var cardLabel: String? {
-        if isCash { return L("Nakit", "Cash") }
+        if isCash { return String(localized: "Cash") }
         switch (userCardName ?? bankName, cardLast4) {
         case let (bank?, last4?): return "\(bank) ••\(last4)"
         case let (bank?, nil): return bank
-        case let (nil, last4?): return "\(L("Kart", "Card")) ••\(last4)"
+        case let (nil, last4?): return "\(String(localized: "Card")) ••\(last4)"
         default: return nil
         }
     }
@@ -108,7 +114,12 @@ enum ExpenseParser {
             working = spoken.cleaned
         }
 
-        // 1b) Tarih: "dün" / "yesterday" → dün, "bugün" / "today" → bugün (kelime başlıktan çıkar)
+        // 1b) Tarih: "dün" / "yesterday" / "i går" / "igår" / "gestern" → dün,
+        //     "bugün" / "today" / "i dag" / "heute" → bugün (kelime başlıktan çıkar)
+        working = working.replacingOccurrences(
+            of: #"(?i)(?<![\p{L}\p{N}])i\s+(går|gar|dag|forgårs|förrgår|forgars|forrgar)(?![\p{L}\p{N}])"#,
+            with: "i$1", options: .regularExpression
+        )
         if let day = extractDayWord(from: working) {
             result.dayOffset = day.offset
             working = day.cleaned
@@ -130,7 +141,7 @@ enum ExpenseParser {
         // 3) Banka / kart programı → 6b'de, tutarın konumu belli olduktan sonra.
 
         // 4) Nakit / cash
-        result.isCash = norm.containsWord("nakit") || norm.containsWord("cash")
+        result.isCash = ["nakit", "cash", "kontant", "kontanter", "bargeld", "bar bezahlt", "in bar"].contains { norm.containsWord($0) }
 
         // 4b) Gelir: başta "+" ("+Maaş 65000", "+Salary 5000"), sayıya yapışık "+" ("İade +450",
         //     "Refund +120") ya da gelir kelimeleri. Harfe yapışık "+" ("Disney+ 349") gelir sayılmaz.
@@ -150,6 +161,11 @@ enum ExpenseParser {
         // Dikte binlik ayracı: "bin lira" → "1.000" → "1000". Ondalık virgül ("109,50") korunur;
         // "14.11.2026" gibi tarihler etkilenmez (yalnızca tam 3 haneden önceki nokta).
         working = working.replacingOccurrences(of: #"(?<=\d)\.(?=\d{3}\b)"#, with: "", options: .regularExpression)
+        // İskandinav binlik boşluğu ("1 250,50 kr", "12 000 kr"): yalnızca ardından ondalık ya da
+        // para birimi geliyorsa birleştirilir ("Kino 2 150" gibi iki ayrı sayıya dokunulmaz).
+        working = mergingSpaceGroupedNumbers(working)
+        // Adında sayı geçen markalar ("Rema 1000", "Microsoft 365", "7-Eleven"): bu sayı tutar değildir.
+        working = removingBrandNumbers(from: working)
 
         let candidates: [Candidate] = matches(Patterns.number, in: working).compactMap { m in
             guard let g = m.group(1), let value = decimal(from: String(working[g])), value > 0 else { return nil }
@@ -179,6 +195,7 @@ enum ExpenseParser {
         let isTurkishSMS = norm.contains("isyeri")
             || (norm.contains("harcama") && norm.contains("kart"))
             || (result.cardLast4 != nil && norm.contains("biten"))
+        // İngilizce, İskandinav ve Almanca bildirimler aynı "… at / hos / bei <işyeri>" kalıbıyla okunur.
         let isEnglishSMS = SmartCategoryMatcher.matches(tokens: normTokens, keywords: Patterns.englishNoticeWords)
             || (result.cardLast4 != nil && !isTurkishSMS)
         result.isFromSMS = result.cardLast4 != nil || isTurkishSMS || isEnglishSMS
@@ -228,6 +245,26 @@ enum ExpenseParser {
             result.category = brand?.category ?? inferCategory(working) ?? .other
             result.isRecurring = (brand?.isSubscription ?? false)
                 || SmartCategoryMatcher.matches(tokens: normTokens, keywords: Patterns.recurringWords)
+            // Kira / aidat gibi konut ödemeleri ve tüm faturalar varsayılan olarak aylık tekrarlar.
+            if result.category == .housing
+                && SmartCategoryMatcher.matches(tokens: normTokens, keywords: Patterns.recurringHousingWords) {
+                result.isRecurring = true
+            }
+            if result.category == .bills { result.isRecurring = true }
+            if result.isRecurring { result.recurrenceInterval = .monthly }
+            // Yapay zekâ markasına ek kredi / token alımı tek seferliktir (logo kalır, abonelik değildir).
+            if let brand, Patterns.aiBrandIDs.contains(brand.id) {
+                // "Claude 500 kredi kartı" içindeki "kredi" ek kredi sayılmaz.
+                var oneOffText = norm
+                for phrase in Patterns.oneOffAIExceptions {
+                    oneOffText = oneOffText.replacingOccurrences(of: phrase, with: " ")
+                }
+                if SmartCategoryMatcher.matches(tokens: SmartCategoryMatcher.tokens(oneOffText), keywords: Patterns.oneOffAIWords) {
+                    result.isRecurring = false
+                    result.recurrenceInterval = nil
+                    result.category = .technology
+                }
+            }
         }
 
         let finalTitle = title.isEmpty ? result.category.title : title
@@ -277,6 +314,7 @@ enum ExpenseParser {
         case "cent", "cents":
             return ["USD", "EUR"].contains(Money.homeCurrency) ? Money.homeCurrency : "USD"
         case "kurus": return "TRY"
+        case "øre", "ore": return Money.kroneCode
         case "penny", "pence": return "GBP"
         default: return nil
         }
@@ -496,6 +534,38 @@ enum ExpenseParser {
         return (offset, tokens.joined(separator: " "))
     }
 
+    // MARK: Sayı ön işleme
+
+    /// "1 250,50 kr" → "1250,50 kr" · "12 000 kr" → "12000 kr" · "Kino 2 150" değişmez.
+    static func mergingSpaceGroupedNumbers(_ text: String) -> String {
+        let pattern = #"(?<![\d.,])\d{1,3}(?:[ \u00A0\u202F]\d{3})+(?=(?:,\d{1,2})?(?:[ \u00A0\u202F]?(?:kr\b|kr\.|nok\b|sek\b|dkk\b|€|eur\b|kroner|kronor|euro)|,\d))"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return text }
+        var out = text
+        for m in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).reversed() {
+            guard let range = Range(m.range, in: out) else { continue }
+            out.replaceSubrange(range, with: out[range].filter(\.isNumber))
+        }
+        return out
+    }
+
+    /// Marka adındaki sayıları tutardan önce çıkarır: "Rema 1000 450" → "Rema 450".
+    static func removingBrandNumbers(from text: String) -> String {
+        var out = text
+        for phrase in Patterns.numberedBrandPhrases {
+            let words = phrase.split(separator: " ").map { NSRegularExpression.escapedPattern(for: String($0)) }
+            let pattern = "(?i)(?<![\\p{L}\\p{N}])" + words.joined(separator: "[\\s-]+") + "(?![\\p{L}\\p{N}])"
+            guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
+            for m in regex.matches(in: out, range: NSRange(out.startIndex..., in: out)).reversed() {
+                guard let range = Range(m.range, in: out) else { continue }
+                let kept = out[range].split(whereSeparator: { $0.isWhitespace || $0 == "-" })
+                    .filter { !$0.allSatisfy(\.isNumber) }
+                    .joined(separator: " ")
+                out.replaceSubrange(range, with: kept.isEmpty ? " " : kept)
+            }
+        }
+        return out
+    }
+
     // MARK: Başlık
 
     private static func freeTitle(from working: String) -> String {
@@ -504,6 +574,8 @@ enum ExpenseParser {
             "taksit", "taksitle", "taksitli", "kredi", "harcama",
             "cash", "card", "installment", "installments",
             "dollar", "dollars", "buck", "bucks", "cent", "cents",
+            "kr", "nok", "sek", "dkk", "kroner", "kronor", "krone", "krona", "ore", "øre",
+            "kort", "kortet", "karte", "rater", "raten", "avdrag", "afdrag", "kontant", "kontanter", "bargeld",
         ]
         // Tanınan kart / banka adı 6b'de zaten çıkarıldı. Tutardan ÖNCE yazılan banka adı
         // ("Bonus 200", "Wings 15") kart değildir, başlıkta kalır.
@@ -535,7 +607,8 @@ enum ExpenseParser {
     /// Kart adı olamayacak genel kelimeler (kullanıcı kartı adı olarak da yok sayılır)
     static let genericCardNames: Set<String> = [
         "kart", "karti", "card", "nakit", "cash", "tl", "try", "kredi karti", "banka karti",
-        "credit card", "debit card",
+        "credit card", "debit card", "kort", "kortet", "karte", "kreditkort", "kreditkarte", "bankkort",
+        "debitkort", "girokarte", "kontant", "kontanter", "bargeld",
     ]
 
     /// Kart / banka adını bulur ve metinden çıkarır. `afterToken`: tutarın kelime sırası; ad ancak
@@ -646,14 +719,17 @@ enum ExpenseParser {
     private static func extractEnglishMerchant(from raw: String) -> String? {
         let tokens = raw.split(whereSeparator: \.isWhitespace).map(String.init)
         let norms = tokens.map { $0.kurusNormalized.trimmingCharacters(in: .punctuationCharacters) }
-        guard let anchor = norms.firstIndex(where: { $0 == "at" || $0 == "@" }) ?? tokens.firstIndex(of: "@"),
+        guard let anchor = norms.firstIndex(where: { ["at", "@", "hos", "bei"].contains($0) }) ?? tokens.firstIndex(of: "@"),
               anchor + 1 < tokens.count else { return nil }
 
         let stop: Set<String> = [
             "for", "on", "with", "using", "via", "card", "ending", "was", "has", "have", "been",
             "is", "your", "from", "of", "and", "approved", "declined", "today", "yesterday",
+            // NB / SV / DA / DE
+            "med", "mit", "kort", "kortet", "karte", "som", "der", "pa", "auf", "um", "am", "kl", "uhr",
+            "kr", "nok", "sek", "dkk", "eur", "igar", "idag", "gestern", "heute",
         ]
-        let legal: Set<String> = ["inc", "llc", "ltd", "co", "corp", "plc"]
+        let legal: Set<String> = ["inc", "llc", "ltd", "co", "corp", "plc", "as", "asa", "ab", "aps", "gmbh", "ag", "kg"]
 
         var picked: [String] = []
         var i = anchor + 1
@@ -661,7 +737,7 @@ enum ExpenseParser {
             let token = tokens[i]
             let n = norms[i]
             if n.isEmpty || stop.contains(n) || n.contains(where: \.isNumber)
-                || token.contains(where: { "$€£₺".contains($0) }) { break }
+                || token.contains(where: { "$€£₺:".contains($0) }) { break }
             if !legal.contains(n) { picked.append(token.trimmingCharacters(in: .punctuationCharacters)) }
             if let last = token.last, ".,;:!".contains(last) { break }
             i += 1
@@ -788,7 +864,8 @@ enum ExpenseParser {
 
 private enum Patterns {
     /// "3t", "3 taksit", "6 taksitli", "3x", "3 installments", "in 4 installments"
-    static let installment = #"(?:\bin\s+)?(?<![\d.,])(\d{1,2})\s*(?:taksit\w*|installments?|tk|t|x)(?![\p{L}\d])"#
+    /// NB/DA "3 avdrag" / "3 rater" · SV "3 delbetalningar" · DE "3 Raten" / "in 3 Raten"
+    static let installment = #"(?:\b(?:in|i)\s+)?(?<![\d.,])(\d{1,2})\s*(?:taksit\w*|installments?|raten|rater|avdrag|afdrag|delbetal\w*|avbetal\w*|tk|t|x)(?![\p{L}\d])"#
 
     /// TR binlik "1.250,50" · EN binlik "1,250.50" · sade "642,50" / "642.50" / "36000"
     static let number = #"(?<![\p{L}\d.,:/])(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d:/]|[.,]\d)"#
@@ -800,17 +877,24 @@ private enum Patterns {
         #"(?:\*{2,}|•{2,}|x{3,})\s?(\d{4})(?!\d)"#,
         #"son\s*(?:4|dort)\s*hane\w*\s*:?\s*(\d{4})"#,
         #"(\d{4})\s*(?:no'?lu|numarali)\s*kart"#,
+        // NB / DA "slutter på 4532" · SV "slutar på 4532" · DE "endend auf 4532" / "endet auf 4532"
+        #"(?:slutter|slutar|ender)\s*(?:pa|med)\s*:?\s*(\d{4})(?!\d)"#,
+        #"(?:endend|endet|endet mit)\s*(?:auf|mit|in)?\s*:?\s*(\d{4})(?!\d)"#,
     ]
 
     /// İngilizce banka / Apple Pay bildirimlerini ele veren ifadeler
     static let englishNoticeWords = [
         "ending in", "card ending", "spent!", "purchase!", "transaction!", "charged!", "debit card", "credit card",
+        // NB / SV / DA / DE
+        "kortkjop", "kortkob", "kortkop", "korttransaksjon", "korttransaktion", "kartenzahlung", "kartenumsatz",
+        "slutter pa", "slutar pa", "endend auf",
     ]
 
     /// Kart bağlamı: bu kelimeler varsa banka adı tutardan önce de yazılabilir ("Bonus kartla 200").
     static let cardContextWords = [
         "kart!", "karti!", "kartla!", "kartiyla!", "kartim!", "kartimla!", "kartimdan!",
         "kartiniz!", "kartinizla!", "kartinizdan!", "card!", "cards!",
+        "kort!", "kortet!", "kreditkort", "karte!", "karten!", "kreditkarte",
     ]
 
     /// Önce kart programları (Bonus, World…), sonra bankalar. Keyword: normalize, boşlukla ayrılmış
@@ -835,22 +919,80 @@ private enum Patterns {
         ("lloyds", "Lloyds"), ("natwest", "NatWest"), ("monzo", "Monzo"),
         ("revolut", "Revolut"), ("n26", "N26"), ("wise", "Wise"), ("santander", "Santander"),
         ("deutsche bank", "Deutsche Bank"), ("bnp paribas", "BNP Paribas"),
+        // Norge / Sverige / Danmark
+        ("dnb", "DNB"), ("nordea", "Nordea"), ("sparebank 1", "SpareBank 1"), ("sbanken", "Sbanken"),
+        ("handelsbanken", "Handelsbanken"), ("seb", "SEB"), ("swedbank", "Swedbank"),
+        ("lansforsakringar", "Länsförsäkringar"), ("danske bank", "Danske Bank"), ("jyske bank", "Jyske Bank"),
+        ("nykredit", "Nykredit"), ("sydbank", "Sydbank"), ("lunar", "Lunar"), ("bank norwegian", "Bank Norwegian"),
+        ("klarna", "Klarna"), ("vipps", "Vipps"), ("mobilepay", "MobilePay"), ("swish", "Swish"),
+        // Deutschland
+        ("sparkasse", "Sparkasse"), ("volksbank", "Volksbank"), ("commerzbank", "Commerzbank"),
+        ("dkb", "DKB"), ("comdirect", "comdirect"), ("postbank", "Postbank"), ("consorsbank", "Consorsbank"),
+        ("ing diba", "ING"), ("hypovereinsbank", "HypoVereinsbank"), ("trade republic", "Trade Republic"),
     ]
 
-    /// "dün" / "yesterday" → -1 · "bugün" / "today" → 0
-    static let dayWords: [String: Int] = ["dun": -1, "yesterday": -1, "bugun": 0, "today": 0]
+    /// Adında tek başına sayı geçen markalar — bu sayı tutar olarak okunmaz.
+    static let numberedBrandPhrases = ["rema 1000", "microsoft 365", "office 365", "7 eleven", "7-eleven"]
 
-    static let recurringWords = ["abonelik", "aylik", "uyelik", "premium", "subscription", "monthly", "membership"]
+    /// "dün" / "yesterday" → -1 · "bugün" / "today" → 0
+    /// NB/DA "i går" · SV "igår" · DE "gestern" (iki kelimelik ifadeler 1b'de birleştirilir: "i går" → "igår")
+    static let dayWords: [String: Int] = [
+        "dun": -1, "yesterday": -1, "bugun": 0, "today": 0,
+        "igar": -1, "idag": 0, "iforgars": -2, "iforrgar": -2,
+        "gestern": -1, "heute": 0, "vorgestern": -2,
+    ]
+
+    static let recurringWords = [
+        "abonelik", "aylik", "uyelik", "premium", "subscription", "monthly", "membership",
+        "abonnement", "abonnemang", "prenumeration", "manedlig", "manatlig", "manadlig", "monatlich",
+        "medlemskap", "medlemskab", "mitgliedschaft",
+    ]
+
+    /// Konut kategorisinde aylık tekrarlayan ödemeler (tadilat, çilingir, depozito… tek seferlidir).
+    static let recurringHousingWords = [
+        "kira", "ev kirası", "aidat", "site aidatı", "apartman aidatı",
+        "rent", "mortgage", "hoa",
+        "husleie", "hyra!", "hyran", "husleje", "miete", "warmmiete", "kaltmiete", "boliglån", "bolån",
+        "fellesutgifter", "felleskostnader", "månadsavgift", "fællesudgifter", "hausgeld",
+    ]
+
+    /// Ek kredi / token alımı tek seferlik sayılan yapay zekâ markaları (marka kimlikleri).
+    static let aiBrandIDs: Set<String> = [
+        "chatgpt", "claude", "cursor", "perplexity", "midjourney", "gemini", "grok", "mistral", "github",
+    ]
+    /// Yapay zekâ markasıyla birlikte geçince harcamayı tek seferlik yapan kelimeler ("!" → tam kelime).
+    static let oneOffAIWords = [
+        "extra!", "ekstra!", "ek!", "ilave", "kredi!", "kredisi", "token", "tokens", "credit", "credits",
+        "top-up", "topup", "top up", "usage", "overage",
+        // NB / SV / DA / DE
+        "tilleggs", "ekstrakreditter", "kreditter", "påfyll", "krediter", "påfyllning", "optankning",
+        "zusatz", "zusätzlich", "guthaben", "aufladen",
+    ]
+    /// Kredi kelimesi geçse de ek kredi olmayan ifadeler (normalize; kart ödemesi).
+    static let oneOffAIExceptions = [
+        "kredi kart", "kredikart", "credit card", "creditcard", "kreditkort", "kreditkarte", "kredittkort",
+    ]
 
     /// Gelir kelimeleri ("!" → tam kelime). "Bonus" bir kart adı olduğu için bilinçli olarak yok.
     static let incomeWords = [
         "maas", "gelir", "iade", "prim!", "ikramiye", "kira geliri",
         "salary", "income", "refund", "paycheck", "payroll", "reimbursement",
+        // NB / SV / DA / DE
+        "lønn!", "lonn!", "lön!", "løn!", "inntekt", "inkomst", "indkomst", "refusjon", "tilbakebetaling",
+        "aterbetalning", "aterbaring", "refusion", "tilbagebetaling", "gehalt", "lohn!", "einkommen",
+        "erstattung", "ruckerstattung", "gutschrift", "feriepenger", "semesterersattning", "feriepenge",
+        "barnetrygd", "barnbidrag", "børnepenge", "kindergeld",
     ]
-    static let recurringIncomeWords = ["maas", "kira geliri", "salary", "paycheck", "payroll"]
+    static let recurringIncomeWords = [
+        "maas", "kira geliri", "salary", "paycheck", "payroll",
+        "lønn!", "lonn!", "lön!", "løn!", "gehalt", "lohn!", "barnetrygd", "barnbidrag", "børnepenge", "kindergeld",
+    ]
 
     /// Gelir kelimesi geçse de gider olanlar
-    static let incomeExceptions = ["gelir vergisi", "gelir idaresi", "income tax"]
+    static let incomeExceptions = [
+        "gelir vergisi", "gelir idaresi", "income tax",
+        "inntektsskatt", "inkomstskatt", "indkomstskat", "einkommensteuer", "lohnsteuer",
+    ]
 
     struct CategoryRule {
         let category: ExpenseCategory
@@ -868,6 +1010,8 @@ private enum Patterns {
         CategoryRule(category: .transport, keywords: [
             "araç kiralama", "rent a car", "car rental", "car maintenance", "araç bakımı",
             "kasko", "trafik sigortası", "car insurance", "auto insurance",
+            // NB / SV / DA / DE
+            "bilutleie", "biluthyrning", "biludlejning", "mietwagen", "autovermietung", "bilverksted", "bilservice", "eu-kontroll", "tüv", "inspektion", "bilforsikring", "bilförsäkring", "kfz-versicherung",
         ]),
         // 1. FATURA — yalnızca elektrik, su, doğalgaz, internet ve telefon — BILLS
         CategoryRule(category: .bills, keywords: [
@@ -879,6 +1023,8 @@ private enum Patterns {
             "electricity", "electric bill", "water", "water bill",
             "gas bill", "utility", "utilities", "wifi", "phone bill", "internet bill",
             "verizon", "tmobile", "t mobile", "at&t", "att", "comcast", "xfinity",
+            // NB / SV / DA / DE
+            "strøm", "strømregning", "ström", "elräkning", "elregning", "strom", "stromrechnung", "fjernvarme", "fjärrvärme", "internett", "bredbånd", "bredband", "telenor", "telia", "tele2", "yousee", "o2!", "1&1", "nettleie", "mobilregning", "handyrechnung", "nebenkosten", "vannavgift", "kommunale avgifter",
         ]),
         // 1a. VERGİ & RESMİ ÖDEMELER — TAX & GOVERNMENT
         //     Konut'tan önce: "emlak vergisi" Konut'taki "emlak"a düşmez.
@@ -893,6 +1039,8 @@ private enum Patterns {
             "dmv", "traffic fine", "parking fine", "speeding fine", "parking ticket", "speeding ticket",
             "traffic ticket", "court fee", "notary", "passport fee", "visa fee", "drivers license",
             "driver's license", "license renewal", "car registration", "vehicle registration", "toll fine",
+            // NB / SV / DA / DE
+            "skatt", "skat!", "inntektsskatt", "inkomstskatt", "indkomstskat", "einkommensteuer", "lohnsteuer", "restskatt", "restskat", "steuer", "steuern", "finanzamt", "skatteetaten", "skatteverket", "parkeringsbot", "fartsbot", "bøter", "böter", "bußgeld", "bussgeld", "strafzettel", "trafikkbot", "nrk-lisens", "rundfunkbeitrag", "gez!", "trängselskatt", "kfz-steuer",
         ]),
         // 1b. KONUT — KİRA, AİDAT, EV BAKIM / ONARIM — HOUSING
         //     "Kira 25000", "Aidat 1850", "Rent 1500", "HOA 300" artık Fatura sayılmaz.
@@ -903,6 +1051,8 @@ private enum Patterns {
             // English
             "rent", "mortgage", "hoa", "maintenance", "landlord", "security deposit", "property management",
             "plumber", "locksmith", "movers", "home repair", "home insurance", "renters insurance",
+            // NB / SV / DA / DE
+            "husleie", "hyra!", "hyran", "husleje", "miete", "warmmiete", "kaltmiete", "boliglån", "bolån", "fellesutgifter", "felleskostnader", "månadsavgift", "fællesudgifter", "hausgeld", "innboforsikring", "hemförsäkring", "indboforsikring", "hausratversicherung", "rørlegger", "rörmokare", "handwerker", "flyttebyrå",
         ]),
         // 2. KAHVE — COFFEE
         CategoryRule(category: .coffee, keywords: [
@@ -910,6 +1060,8 @@ private enum Patterns {
             "türk kahvesi", "çay", "espresso lab", "espressolab", "tchibo", "arabica",
             "nero!", "caffe nero", "caribou", "kafe", "cafe",
             "coffee", "dunkin", "peets", "tim hortons",
+            // NB / SV / DA / DE
+            "kaffe", "kaffee", "espresso house", "kaffebrenneriet", "waynes", "joe & the juice", "baresso", "fika", "kaffebar",
         ]),
         // 3. YEME & İÇME — FOOD
         CategoryRule(category: .food, keywords: [
@@ -923,6 +1075,8 @@ private enum Patterns {
             // English
             "lunch", "dinner", "breakfast", "restaurant", "chipotle", "uber eats", "doordash", "grubhub",
             "deliveroo", "bakery", "sandwich", "tacos", "takeout",
+            // NB / SV / DA / DE
+            "mat!", "lunsj", "middag", "frokost", "frukost", "aftensmad", "frühstück", "mittagessen", "abendessen", "essen!", "restaurang", "takeaway", "foodora", "lieferando", "bakeri", "bageri", "bäckerei", "konditori", "pølse", "gatekjøkken", "smørrebrød", "imbiss", "currywurst", "kantine", "kantina",
         ]),
         // 4. MARKET & EV — GROCERIES
         CategoryRule(category: .market, keywords: [
@@ -935,12 +1089,16 @@ private enum Patterns {
             "grocery", "groceries", "supermarket", "whole foods", "trader joes", "trader joe", "walmart",
             "target", "costco", "aldi", "lidl", "tesco", "sainsburys", "sainsbury", "kroger", "safeway",
             "sam's club", "sams club",
+            // NB / SV / DA / DE
+            "dagligvare", "dagligvarer", "matvarer", "matbutikk", "livsmedel", "matvaror", "matbutik", "supermarkt", "lebensmittel", "einkauf", "rema", "kiwi", "meny", "coop", "extra!", "obs!", "bunnpris", "joker!", "spar!", "ica", "willys", "hemköp", "city gross", "netto", "føtex", "bilka", "irma", "rewe", "edeka", "penny", "kaufland", "nahkauf", "oda!", "mathem", "nemlig", "picnic",
         ]),
         // 5. SEYAHAT — TRAVEL
         CategoryRule(category: .travel, keywords: [
             "uçak", "otel", "pansiyon", "pegasus", "sunexpress", "ajet", "tatil", "airbnb",
             "booking", "vize", "pasaport", "obilet",
             "hotel", "vacation",
+            // NB / SV / DA / DE
+            "fly!", "flyg", "flybillett", "flygbiljett", "flug", "flüge", "hotell", "ferie", "semester", "urlaub", "reise", "resa!", "rejse", "sas!", "norwegian", "ryanair", "lufthansa", "eurowings", "widerøe", "finnair", "hurtigruten", "ferge", "färja", "færge", "fähre",
         ]),
         // 6. BİRİKİM & YATIRIM — SAVINGS (harcama toplamını şişirmez)
         CategoryRule(category: .savings, keywords: [
@@ -952,6 +1110,8 @@ private enum Patterns {
             // English
             "gold", "silver", "stock", "stocks", "etf", "sp500", "s&p 500", "s&p", "crypto", "savings",
             "investment", "invest", "401k", "roth", "ira!", "vanguard", "fidelity", "robinhood",
+            // NB / SV / DA / DE
+            "sparing", "sparekonto", "sparande", "sparkonto", "opsparing", "sparen!", "sparplan", "aksjer", "aksje", "aktier", "aktie", "aktien", "fond", "fonder", "fonds", "indeksfond", "indexfond", "nordnet", "avanza", "saxo", "trade republic", "scalable", "bsu!", "isk!", "pensjon", "pension", "gull!", "guld!",
         ]),
         // 7. ULAŞIM & ARAÇ — TRANSPORT
         CategoryRule(category: .transport, keywords: [
@@ -967,6 +1127,8 @@ private enum Patterns {
             // English
             "lyft", "taxi", "cab", "gas", "fuel", "chevron", "exxon", "parking", "toll", "subway",
             "train", "flight", "airline", "delta", "united", "bus", "ferry",
+            // NB / SV / DA / DE
+            "bensin", "drivstoff", "drivmedel", "brændstof", "tanken", "tankstelle", "lading", "ladestasjon", "laddning", "opladning", "ladesäule", "circle k", "preem", "okq8", "st1", "uno-x", "aral", "esso", "jet!", "parkering", "parken", "parkhaus", "easypark", "bom!", "bompenger", "autopass", "maut", "vignette", "taxa", "tog!", "=tåg", "zug", "bahn", "deutsche bahn", "db!", "vy!", "sj!", "dsb", "ruter", "skyss", "atb!", "sl!", "skånetrafiken", "västtrafik", "rejsekort", "bvg", "mvv", "hvv", "deutschlandticket", "buss", "trikk", "t-bane", "tunnelbana", "s-bahn", "u-bahn", "flytoget", "månedskort", "periodekort", "månadskort", "monatskarte", "elsparkesykkel", "voi!", "tier!",
         ]),
         // 8. ABONELİK & DİJİTAL SERVİSLER — SUBSCRIPTIONS
         CategoryRule(category: .subscription, keywords: [
@@ -974,6 +1136,8 @@ private enum Patterns {
             "prime!", "blutv", "exxen", "gain!", "mubi", "tod!", "beinsports", "tabii",
             "claude", "copilot", "cursor", "midjourney", "adobe", "canva", "notion",
             "subscription", "membership", "hbo", "hulu", "paramount", "peacock",
+            // NB / SV / DA / DE
+            "abonnement", "abonnemang", "prenumeration", "abo!", "viaplay", "tv 2 play", "tv2 play", "tv4 play", "skyshowtime", "dazn", "rtl+", "joyn", "bookbeat", "mofibo", "nextory", "readly",
         ]),
         // 9. EĞLENCE — ENTERTAINMENT
         // "=" öneki: aksan korunarak eşleşir — "maç" (Eğlence) ile "Mac" (Teknoloji) karışmaz.
@@ -983,6 +1147,8 @@ private enum Patterns {
             "movie", "cinema", "concert", "theater", "theatre", "ticket", "tickets", "museum",
             "game", "baseball", "basketball", "football", "soccer", "match", "stadium",
             "event", "party", "bar", "pub", "club",
+            // NB / SV / DA / DE
+            "kino", "konsert", "konzert", "teater", "billett", "biljett", "billet", "eintritt", "fotball", "fotboll", "fodbold", "fußball", "fussball", "tivoli", "fornøyelsespark", "nöjespark", "zoo!", "ticketmaster", "billetlugen", "eventim",
         ]),
         // 10. SAĞLIK & ECZANE — HEALTH
         CategoryRule(category: .health, keywords: [
@@ -993,11 +1159,15 @@ private enum Patterns {
             // English
             "pharmacy", "cvs", "walgreens", "boots", "medicine", "doctor", "dentist", "hospital",
             "clinic", "fitness", "vet", "therapy",
+            // NB / SV / DA / DE
+            "apotek", "apotheke", "lege!", "legevakt", "legetime", "läkare", "vårdcentral", "læge", "arzt", "ärztin", "tannlege", "tandläkare", "tandlæge", "zahnarzt", "fysioterapeut", "fysioterapi", "physiotherapie", "optiker", "briller", "glasögon", "brille", "treningssenter", "sats!", "elixia", "fitness24seven", "friskis", "fitx", "mcfit", "urban sports club", "dyrlege", "veterinär", "dyrlæge", "tierarzt", "medisin", "medicin", "medikamente", "zuzahlung",
         ]),
         // 11. EĞİTİM — EDUCATION
         CategoryRule(category: .education, keywords: [
             "kurs", "kitap", "okul", "udemy", "eğitim", "kırtasiye", "ders",
             "course", "tuition", "books", "school",
+            // NB / SV / DA / DE
+            "bok!", "bøker", "böcker", "bog!", "bøger", "buch", "bücher", "skole", "skola", "schule", "universitet", "universität", "semesteravgift", "semestergebühr", "nachhilfe", "barnehage", "förskola", "børnehave", "sfo!", "kita!", "kindergarten",
         ]),
         // 12. TEKNOLOJİ & ELEKTRONİK — TECH
         CategoryRule(category: .technology, keywords: [
@@ -1010,6 +1180,8 @@ private enum Patterns {
             "phone", "monitor", "headphones", "charger", "cable", "console", "steam", "apple", "best buy",
             "amazon", "keyboard", "camera", "computer", "pc", "desktop", "imac", "mac", "webcam",
             "microphone", "speaker", "router", "ssd", "hard drive", "software", "app",
+            // NB / SV / DA / DE
+            "mobiltelefon", "handy", "fernseher", "fjernsyn", "tv-apparat", "datamaskin", "dator", "skjerm", "skärm", "skærm", "bildschirm", "hodetelefoner", "hörlurar", "høretelefoner", "kopfhörer", "lader!", "laddare", "oplader", "ladegerät", "elkjøp", "elgiganten", "komplett", "netonnet", "proshop", "saturn", "cyberport", "notebooksbilliger",
         ]),
         // 13. ALIŞVERİŞ: GİYİM, KİŞİSEL BAKIM, EV, EVCİL HAYVAN — SHOPPING
         CategoryRule(category: .shopping, keywords: [
@@ -1025,6 +1197,8 @@ private enum Patterns {
             "mama", "kedi maması", "köpek maması", "kedi kumu", "petshop",
             // English
             "clothing", "clothes", "shoes", "barber", "haircut", "pet!", "pet food", "petco", "uniqlo",
+            // NB / SV / DA / DE
+            "klær", "kläder", "tøj", "kleidung", "sko!", "skor", "schuhe", "jakke", "jacka", "jacke", "bukse", "byxor", "bukser", "genser", "tröja", "frisør", "frisör", "friseur", "zalando", "boozt", "cubus", "kappahl", "lindex", "clas ohlson", "jula", "biltema", "normal!", "matas", "åhléns", "xxl!", "intersport", "jysk", "jernia", "rusta", "douglas", "hundefôr", "kattmat", "hundefoder", "tierfutter", "fressnapf", "dyrebutikk", "kosmetikk", "kosmetik", "sminke", "smink", "parfyme", "parfym", "parfume",
         ]),
     ]
 }
